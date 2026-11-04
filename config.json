@@ -2,7 +2,7 @@
   "marketplace": "EBAY_DE",
   "searches": ["pokemon"],
   "min_bids": 3,
-  "ending_within_hours": 2,
+  "ending_within_hours": 12,
   "max_price": null,
   "max_pages_per_search": 5
 }
