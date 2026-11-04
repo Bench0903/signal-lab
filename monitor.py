@@ -77,6 +77,14 @@ def search(access_token, config, now):
                     continue
                 if int(item.get('bidCount', 0)) < int(config['min_bids']):
                     continue
+                # EU-only: exclude UK and all non-EU locations
+                location = item.get("itemLocation") or {}
+                country = (location.get("country") or "").upper()
+
+                allowed = config.get("allowed_countries", [])
+
+                if country not in allowed:
+                    continue
                 end = item.get('itemEndDate')
                 if not end or not now < parse_date(end) <= horizon:
                     continue
