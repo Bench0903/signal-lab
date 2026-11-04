@@ -1,0 +1,56 @@
+name: eBay Pokemon Auction Monitor
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'run, test-ebay, test-discord, or dry-run'
+        required: true
+        default: 'run'
+        type: choice
+        options:
+          - run
+          - test-ebay
+          - test-discord
+          - dry-run
+permissions:
+  contents: write
+concurrency:
+  group: ebay-pokemon-monitor
+  cancel-in-progress: false
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Configure Git identity
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: Run monitor
+        env:
+          EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+          EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          MODE: ${{ inputs.mode || 'run' }}
+        run: |
+          case "$MODE" in
+            run) python3 monitor.py ;;
+            test-ebay) python3 monitor.py --test-ebay ;;
+            test-discord) python3 monitor.py --test-discord ;;
+            dry-run) python3 monitor.py --dry-run ;;
+            *) echo 'Invalid mode' >&2; exit 1 ;;
+          esac
+      - name: Persist notification history
+        if: ${{ always() && (inputs.mode == 'run' || github.event_name == 'schedule') }}
+        run: |
+          if ! git diff --quiet -- data/seen.json; then
+            git add data/seen.json
+            git commit -m 'Update auction notification history [skip ci]'
+            git push
+          fi
