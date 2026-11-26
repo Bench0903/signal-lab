@@ -4,6 +4,7 @@
   "searches": ["pokemon"],
   "min_bids": 3,
   "ending_within_hours": 12,
+  "min_price": 50,
   "max_price": null,
   "max_pages_per_search": 5,
   "allowed_countries": [
