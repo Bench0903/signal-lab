@@ -5,6 +5,7 @@ import base64
 import datetime as dt
 import json
 import os
+import re
 from pathlib import Path
 import sys
 import time
@@ -88,7 +89,10 @@ def search(access_token, config, now):
                 end = item.get('itemEndDate')
                 if not end or not now < parse_date(end) <= horizon:
                     continue
-                price = item.get('currentBidPrice') or item.get('price') or {}
+                price = item.get('currentBidPrice') or {}
+                if config.get('min_price') is not None:
+                    if price.get('currency') != 'EUR' or float(price.get('value', 0)) < float(config['min_price']):
+                        continue
                 if config.get('max_price') is not None:
                     if price.get('currency') != 'EUR' or float(price.get('value', float('inf'))) > float(config['max_price']):
                         continue
@@ -96,6 +100,30 @@ def search(access_token, config, now):
             if len(items) < 200:
                 break
     return sorted(unique.values(), key=lambda i: i.get('itemEndDate', ''))
+
+
+def search_vintage(access_token, config, now):
+    vintage = config['vintage']
+    headers = {'Authorization': f'Bearer {access_token}', 'X-EBAY-C-MARKETPLACE-ID': config['marketplace'], 'Accept': 'application/json'}
+    unique = {}
+    for term in vintage['searches']:
+        for page in range(int(vintage['max_pages_per_search'])):
+            params = {'q': term, 'filter': 'buyingOptions:{FIXED_PRICE|AUCTION}', 'sort': 'newlyListed', 'limit': '200', 'offset': str(page * 200)}
+            url = 'https://api.ebay.com/buy/browse/v1/item_summary/search?' + urllib.parse.urlencode(params)
+            items = request_json(url, headers=headers).get('itemSummaries', [])
+            for item in items:
+                if not item.get('itemId') or not item.get('itemWebUrl'):
+                    continue
+                country = ((item.get('itemLocation') or {}).get('country') or '').upper()
+                if country not in config['allowed_countries']:
+                    continue
+                title = item.get('title', '').lower()
+                if any(re.search(r'\b' + re.escape(word) + r'\b', title) for word in vintage['exclude_words']):
+                    continue
+                unique[item['itemId']] = item
+            if len(items) < 200:
+                break
+    return list(unique.values())
 
 
 def load_state(path):
@@ -114,10 +142,10 @@ def save_state(path, state):
     tmp.replace(path)
 
 
-def discord(item, url):
+def discord(item, url, vintage=False):
     price = item.get('currentBidPrice') or item.get('price') or {}
-    end = parse_date(item['itemEndDate'])
-    minutes = max(0, int((end - dt.datetime.now(UTC)).total_seconds() / 60))
+    end = parse_date(item['itemEndDate']) if item.get('itemEndDate') else None
+    minutes = max(0, int((end - dt.datetime.now(UTC)).total_seconds() / 60)) if end else 0
     image = item.get('image') or {}
     embed = {
         'title': str(item.get('title', 'eBay-Auktion'))[:256],
@@ -127,10 +155,18 @@ def discord(item, url):
             {'name': 'Aktuelles Gebot', 'value': f"{price.get('value', '?')} {price.get('currency', '')}", 'inline': True},
             {'name': 'Gebote', 'value': str(item.get('bidCount', '?')), 'inline': True},
             {'name': 'Restlaufzeit', 'value': f'{minutes} Min.', 'inline': True},
-            {'name': 'Ende (UTC)', 'value': end.strftime('%d.%m.%Y %H:%M'), 'inline': True},
+            {'name': 'Ende (UTC)', 'value': end.strftime('%d.%m.%Y %H:%M') if end else '?', 'inline': True},
         ],
         'footer': {'text': 'eBay Pokémon Auction Monitor'},
     }
+    if vintage:
+        embed['color'] = 0x8B5CF6
+        embed['footer'] = {'text': 'eBay Vintage PSA Monitor'}
+        embed['fields'] = [
+            {'name': 'Preis', 'value': f"{price.get('value', '?')} {price.get('currency', '')}", 'inline': True},
+            {'name': 'Artikelstandort', 'value': (item.get('itemLocation') or {}).get('country', '?'), 'inline': True},
+            {'name': 'Angebotstyp', 'value': ' / '.join(item.get('buyingOptions', [])) or '?', 'inline': True},
+        ]
     if image.get('imageUrl', '').startswith('https://'):
         embed['thumbnail'] = {'url': image['imageUrl']}
     payload = json.dumps({'embeds': [embed], 'allowed_mentions': {'parse': []}}).encode()
@@ -153,6 +189,34 @@ def discord(item, url):
     raise RuntimeError('Discord rate limit retries exhausted')
 
 
+def run_vintage(access_token, config, now, state, path, dry_run=False):
+    items = search_vintage(access_token, config, now)
+    print(f'Vintage matching listings: {len(items)}')
+    if dry_run:
+        for item in items[:15]:
+            print(f"- {item.get('title', '')}: {item.get('itemWebUrl')}")
+        return
+    webhook = os.environ.get('DISCORD_WEBHOOK_VINTAGE')
+    if not webhook:
+        raise RuntimeError('DISCORD_WEBHOOK_VINTAGE missing')
+    seen = state.setdefault('vintage_seen', {})
+    first = 'vintage_initialized' not in state
+    cutoff = now - dt.timedelta(minutes=config['vintage']['initial_lookback_minutes'])
+    for item in sorted(items, key=lambda i: i.get('itemCreationDate') or i.get('itemOriginDate') or ''):
+        key = item['itemId']
+        if key in seen:
+            continue
+        created = item.get('itemCreationDate') or item.get('itemOriginDate')
+        if not created or parse_date(created) < (cutoff if first else now - dt.timedelta(hours=24)):
+            seen[key] = utc_string(now)
+            continue
+        discord(item, webhook, vintage=True)
+        seen[key] = utc_string(now)
+        save_state(path, state)
+    state['vintage_initialized'] = True
+    save_state(path, state)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--test-ebay', action='store_true')
@@ -163,6 +227,8 @@ def main():
     if args.test_discord:
         webhook = os.environ['DISCORD_WEBHOOK_URL']
         discord({'title': '✅ Pokémon Monitor – Discord-Verbindung erfolgreich', 'itemId': 'test', 'itemWebUrl': 'https://www.ebay.de/', 'itemEndDate': utc_string(dt.datetime.now(UTC) + dt.timedelta(hours=1)), 'bidCount': 1}, webhook)
+        if os.environ.get('DISCORD_WEBHOOK_VINTAGE'):
+            discord({'title': 'Vintage PSA – Discord test', 'itemWebUrl': 'https://www.ebay.de/'}, os.environ['DISCORD_WEBHOOK_VINTAGE'], vintage=True)
         print('Discord test successful')
         return
     access_token = token()
@@ -172,6 +238,7 @@ def main():
     if args.test_ebay or args.dry_run:
         for item in items[:15]:
             print(f"- {item.get('title', '')}: {item.get('itemWebUrl')}")
+        run_vintage(access_token, config, now, {}, None, dry_run=True)
         return
     webhook = os.environ['DISCORD_WEBHOOK_URL']
     path = ROOT / 'data' / 'seen.json'
@@ -188,6 +255,7 @@ def main():
         save_state(path, state)
         print(f"Notified: {item['itemId']}")
     save_state(path, state)
+    run_vintage(access_token, config, now, state, path)
 
 
 if __name__ == '__main__':
