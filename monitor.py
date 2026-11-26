@@ -89,7 +89,7 @@ def search(access_token, config, now):
                 end = item.get('itemEndDate')
                 if not end or not now < parse_date(end) <= horizon:
                     continue
-                price = item.get('currentBidPrice') or item.get('price') or {}
+                price = item.get('currentBidPrice') or {}
                 if config.get('min_price') is not None:
                     if price.get('currency') != 'EUR' or float(price.get('value', 0)) < float(config['min_price']):
                         continue
@@ -202,12 +202,12 @@ def run_vintage(access_token, config, now, state, path, dry_run=False):
     seen = state.setdefault('vintage_seen', {})
     first = 'vintage_initialized' not in state
     cutoff = now - dt.timedelta(minutes=config['vintage']['initial_lookback_minutes'])
-    for item in reversed(items):
+    for item in sorted(items, key=lambda i: i.get('itemCreationDate') or i.get('itemOriginDate') or ''):
         key = item['itemId']
         if key in seen:
             continue
         created = item.get('itemCreationDate') or item.get('itemOriginDate')
-        if first and (not created or parse_date(created) < cutoff):
+        if not created or parse_date(created) < (cutoff if first else now - dt.timedelta(hours=24)):
             seen[key] = utc_string(now)
             continue
         discord(item, webhook, vintage=True)
