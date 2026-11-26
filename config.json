@@ -1,16 +1,63 @@
-
 {
   "marketplace": "EBAY_DE",
-  "searches": ["pokemon"],
+  "searches": [
+    "pokemon"
+  ],
   "min_bids": 3,
   "ending_within_hours": 12,
   "min_price": 50,
   "max_price": null,
   "max_pages_per_search": 5,
   "allowed_countries": [
-    "AT", "BE", "BG", "HR", "CY", "CZ", "DK",
-    "EE", "FI", "FR", "DE", "GR", "HU", "IE",
-    "IT", "LV", "LT", "LU", "MT", "NL", "PL",
-    "PT", "RO", "SK", "SI", "ES", "SE"
-  ]
+    "AT",
+    "BE",
+    "BG",
+    "HR",
+    "CY",
+    "CZ",
+    "DK",
+    "EE",
+    "FI",
+    "FR",
+    "DE",
+    "GR",
+    "HU",
+    "IE",
+    "IT",
+    "LV",
+    "LT",
+    "LU",
+    "MT",
+    "NL",
+    "PL",
+    "PT",
+    "RO",
+    "SK",
+    "SI",
+    "ES",
+    "SE"
+  ],
+  "vintage": {
+    "searches": [
+      "pokemon 1998 PSA",
+      "pokemon 1999 PSA",
+      "pokemon 2000 PSA",
+      "pokemon 2001 PSA",
+      "pokemon 2002 PSA",
+      "pokemon 2003 PSA",
+      "pokemon 2004 PSA",
+      "pokemon 2005 PSA",
+      "pokemon 2006 PSA",
+      "pokemon 2007 PSA",
+      "pokemon 2008 PSA",
+      "pokemon 2009 PSA"
+    ],
+    "exclude_words": [
+      "german",
+      "deutsch",
+      "italian"
+    ],
+    "max_pages_per_search": 5,
+    "initial_lookback_minutes": 30
+  }
 }
