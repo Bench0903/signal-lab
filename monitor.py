@@ -118,6 +118,12 @@ def search_vintage(access_token, config, now):
                 if country not in config['allowed_countries']:
                     continue
                 title = item.get('title', '').lower()
+                # Strict title filter for the three e-Reader holo searches.
+                if re.search(r'\b(?:expedition|aquapolis|skyridge)\b', term, re.I):
+                    if not re.search(r'\b(?:holo|holofoil|holographic)\b', title):
+                        continue
+                    if re.search(r'\b(?:non[\s-]*holo|no[\s-]*holo|not[\s-]*holo|reverse|rev[\s.-]*holo)\b', title):
+                        continue
                 if any(re.search(r'\b' + re.escape(word) + r'\b', title) for word in vintage['exclude_words']):
                     continue
                 unique[item['itemId']] = item
