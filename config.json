@@ -52,11 +52,11 @@
       "pokemon 2008 PSA",
       "pokemon 2009 PSA",
       "pokemon 2010 PSA",
-      "pokemon goldstar PSA",
-      "pokemon gold star PSA",
-      "pokemon expedition PSA",
-      "pokemon aquapolis PSA",
-      "pokemon skyridge PSA"
+      "pokemon goldstar",
+      "pokemon gold star",
+      "pokemon expedition",
+      "pokemon aquapolis",
+      "pokemon skyridge"
     ],
     "exclude_words": [
       "german",
