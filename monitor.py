@@ -102,8 +102,9 @@ def search(access_token, config, now):
     return sorted(unique.values(), key=lambda i: i.get('itemEndDate', ''))
 
 
-def search_vintage(access_token, config, now):
+def search_vintage(access_token, config, now, since=None):
     vintage = config['vintage']
+    since = since or now - dt.timedelta(hours=24)
     headers = {'Authorization': f'Bearer {access_token}', 'X-EBAY-C-MARKETPLACE-ID': config['marketplace'], 'Accept': 'application/json'}
     unique = {}
     for term in vintage['searches']:
@@ -127,8 +128,16 @@ def search_vintage(access_token, config, now):
                 if any(re.search(r'\b' + re.escape(word) + r'\b', title) for word in vintage['exclude_words']):
                     continue
                 unique[item['itemId']] = item
+            print(f'Vintage query {term}: page {page + 1}, {len(items)} results')
             if len(items) < 200:
                 break
+            # newlyListed is ordered by original listing date. Stop only
+            # when the entire page is older than the overlap window.
+            dates = [i.get('itemOriginDate') or i.get('itemCreationDate') for i in items]
+            if all(dates) and all(parse_date(d) < since for d in dates):
+                break
+            if page + 1 == int(vintage['max_pages_per_search']):
+                print(f'WARNING: Vintage page cap reached for {term}')
     return list(unique.values())
 
 
@@ -196,7 +205,9 @@ def discord(item, url, vintage=False):
 
 
 def run_vintage(access_token, config, now, state, path, dry_run=False):
-    items = search_vintage(access_token, config, now)
+    last = state.get('vintage_last_success')
+    since = max(now - dt.timedelta(hours=24), parse_date(last) - dt.timedelta(minutes=30)) if last else now - dt.timedelta(hours=24)
+    items = search_vintage(access_token, config, now, since)
     print(f'Vintage matching listings: {len(items)}')
     if dry_run:
         for item in items[:15]:
@@ -220,6 +231,7 @@ def run_vintage(access_token, config, now, state, path, dry_run=False):
         seen[key] = utc_string(now)
         save_state(path, state)
     state['vintage_initialized'] = True
+    state['vintage_last_success'] = utc_string(now)
     save_state(path, state)
 
 
