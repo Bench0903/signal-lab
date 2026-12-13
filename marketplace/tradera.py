@@ -38,19 +38,23 @@ def fx():
     return next(float(e.attrib["rate"]) for e in root.iter() if e.attrib.get("currency")=="SEK")
 def end(item):
     return datetime.fromisoformat(item["endDate"].replace("Z","+00:00"))
-def search(query, mode, rate, now):
+def search(query, mode, rate, now, previously_scanned):
     params={"searchWords":query,"categoryId":0,"mode":"And","itemStatus":"Active","itemType":"All","orderBy":"StartDateDescending","itemsPerPage":240}
     if mode=="auctions":
         params.update(itemType="Auction",orderBy="EndDateAscending",priceMinimum=math.ceil(50*rate),bidsMinimum=1)
-    for page in range(1,41):
+    for page in range(1,13):
         result=api("search/advanced",{**params,"pageNumber":page})
         if result.get("errors"): raise RuntimeError("Tradera search returned errors")
         items=result.get("items") or []
+        # Search is sorted newest-first / ending-first. Stop when a full page was scanned
+        # on an earlier run; bid and threshold checks still execute on that page.
+        already_scanned = bool(items) and all(str(x["id"]) in previously_scanned for x in items)
         for item in items:
             if mode=="auctions" and end(item)>now+timedelta(hours=12): return
             yield item
+        if already_scanned and mode=="vintage": return
         if not items or page>=result["totalNumberOfPages"]: return
-    print("WARNING: page limit reached", mode, query)
+    print("WARNING: page cap reached", mode, query)
 def eligible(item, mode, rate, now):
     title=normalize(item.get("shortDescription") or "")
     if item.get("isEnded") or end(item)<=now: return False
@@ -81,12 +85,18 @@ def main():
     for mode in ("vintage","auctions"):
         baseline=mode=="vintage" and mode not in state
         seen=state.setdefault(mode,{})
+        scanned=state.setdefault("scanned_"+mode,{})
+        for item_id, updated in list(scanned.items()):
+            if datetime.fromisoformat(updated)<now-timedelta(days=14):
+                del scanned[item_id]
+        previously_scanned=set(scanned)
         # Keep only IDs and expiry dates, not listing content.
         for key, expiry in list(seen.items()):
             if datetime.fromisoformat(expiry)<now-timedelta(days=7): del seen[key]
         found={}
         for query in ("pokemon","pokemonkort"):
-            for item in search(query,mode,rate,now):
+            for item in search(query,mode,rate,now,previously_scanned):
+                scanned[str(item["id"])]=now.isoformat()
                 if eligible(item,mode,rate,now): found[str(item["id"])]=item
         count=0
         for key,item in found.items():
