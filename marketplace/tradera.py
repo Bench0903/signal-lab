@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 STATE = Path("marketplace/tradera-state.json")
 KEYS = ["TRADERA_APP_ID", "TRADERA_APP_KEY", "DISCORD_WEBHOOK_TRADERA_VINTAGE", "DISCORD_WEBHOOK_TRADERA_AUCTIONS"]
 AUCTION = {"Auction", "AuctionWithBuyItNow"}
-VINTAGE = re.compile(r"\b(?:199[89]|200[0-9]|2010|gold\s*star|shining|crystal|lv\.?\s*x|prime|vintage|silver\s*border|base\s*set|jungle|fossil|team\s*rocket|neo\s*(?:genesis|discovery|revelation|destiny)|ex\s*(?:ruby|sandstorm|dragon|hidden|fire|deoxys|emerald|unseen|delta|legend|power|crystal|holon)|gamla|aldre)\b")
+VINTAGE = re.compile(r"\b(?:199[89]|200[0-9]|2010|gold\s*star|shining|crystal|lv\.?\s*x|prime|vintage|silver\s*border|base\s*set|jungle|fossil|team\s*rocket|neo\s*(?:genesis|discovery|revelation|destiny)|ex\s*(?:ruby|sandstorm|dragon|hidden|fire|deoxys|emerald|unseen|delta|legend|power|crystal|holon))\b")
 def normalize(s):
     return "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(c))
 def vintage(title):
@@ -55,12 +55,22 @@ def search(query, mode, rate, now, previously_scanned):
         if already_scanned and mode=="vintage": return
         if not items or page>=result["totalNumberOfPages"]: return
     print("WARNING: page cap reached", mode, query)
+def newly_listed(item, now):
+    try:
+        started = datetime.fromisoformat(item["startDate"].replace("Z","+00:00"))
+        return now-timedelta(minutes=30) <= started <= now
+    except (KeyError, ValueError, TypeError):
+        return False
+
 def eligible(item, mode, rate, now):
     title=normalize(item.get("shortDescription") or "")
     if item.get("isEnded") or end(item)<=now: return False
     if not re.search(r"\b(?:pokemon|pok[eé]monkort|pokemonkort)\b",title): return False
     if re.search(r"\b(?:proxy|fake|replika|digital|online code|booster box|playmat|figur|plush)\b",title): return False
-    if mode=="vintage": return vintage(title)
+    if mode=="vintage":
+        if re.search(r"\b(?:game\s*boy|gba|nintendo|booster|bundle|tin|stalbox|special\s*box|elite\s*trainer|etb|binder|shining\s*fates|shining\s*legends|crystal\s*guardians|destined\s*rivals|journey\s*together)\b", title):
+            return False
+        return newly_listed(item, now) and vintage(title)
     return (item.get("itemType") in AUCTION and (item.get("bidCount") or 0)>=1
             and (item.get("maxBid") or 0)>=50*rate and end(item)<=now+timedelta(hours=12))
 def save(state):
@@ -146,6 +156,8 @@ def main():
         for key,item in found.items():
             if key in seen: continue
             if not baseline:
+                if mode=="vintage" and count>=30:
+                    continue
                 allowed, feedback = seller_feedback(item, seller_cache)
                 if not allowed:
                     continue
@@ -153,6 +165,10 @@ def main():
             seen[key]=end(item).isoformat()
             if not baseline: save(state)
             count+=1
+        if mode=="vintage" and not baseline and count>=30:
+            remaining=sum(1 for key in found if key not in seen)
+            if remaining:
+                request(os.environ[KEYS[2]], {"content":f"Vintage Watch: {remaining} weitere mögliche Treffer nicht einzeln gemeldet (Sicherheitslimit 30).", "allowed_mentions":{"parse":[]}})
         save(state)
         print(mode, "baseline" if baseline else "notified", count)
 if __name__=="__main__":
