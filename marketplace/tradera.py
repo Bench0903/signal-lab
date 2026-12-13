@@ -68,10 +68,33 @@ def save(state):
     tmp=STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(state,sort_keys=True),encoding="utf-8")
     tmp.replace(STATE)
-def notify(item, mode, rate):
+def feedback_decision(summary):
+    period = summary.get("lastTwelveMonth") if isinstance(summary, dict) else None
+    if not isinstance(period, dict):
+        return True, "⚠️ Verkäuferbewertungen nicht verfügbar"
+    p, n = period.get("totalPositive"), period.get("totalNegative")
+    if type(p) is not int or type(n) is not int or min(p,n)<0:
+        return True, "⚠️ Verkäuferbewertungen nicht verfügbar"
+    total = p+n
+    pct = 100*p/total if total else 0
+    return total>=10 and 100*p>=90*total, f"{pct:.1f}% positiv · {total} Bewertungen (12 Monate)"
+
+def seller_feedback(item, cache):
+    seller = item.get("sellerId")
+    if not seller:
+        return feedback_decision(None)
+    if seller not in cache:
+        try:
+            cache[seller] = feedback_decision(api(f"users/{int(seller)}/feedback/summary"))
+        except (RuntimeError, ValueError, TypeError):
+            cache[seller] = feedback_decision(None)
+    return cache[seller]
+
+def notify(item, mode, rate, feedback):
     price=(item.get("maxBid") or item.get("nextBid")) if item.get("itemType") in AUCTION else item.get("buyItNowPrice")
     label=f"{price} SEK / ca. {price/rate:.2f} EUR" if price is not None else "Preis unbekannt"
     embed={"title":(item.get("shortDescription") or "Pokemon")[:256],"description":f"{label}\nGebote: {item.get('bidCount', 'unbekannt')}\nEnde: <t:{int(end(item).timestamp())}:R>","url":item.get("itemUrl") or f"https://www.tradera.com/item/{item['categoryId']}/{item['id']}","color":3447003}
+    embed["fields"]=[{"name":"Verkäufer","value":feedback,"inline":False}]
     if (item.get("thumbnailLink") or "").startswith("https://"): embed["thumbnail"]={"url":item["thumbnailLink"]}
     request(os.environ[KEYS[2 if mode=="vintage" else 3]],{"embeds":[embed],"allowed_mentions":{"parse":[]}})
     time.sleep(0.5)
@@ -82,6 +105,7 @@ def main():
     rate=fx()
     now=datetime.now(timezone.utc)
     state=json.loads(STATE.read_text()) if STATE.exists() else {}
+    seller_cache={}
     for mode in ("vintage","auctions"):
         baseline=mode=="vintage" and mode not in state
         seen=state.setdefault(mode,{})
@@ -101,7 +125,11 @@ def main():
         count=0
         for key,item in found.items():
             if key in seen: continue
-            if not baseline: notify(item,mode,rate)
+            if not baseline:
+                allowed, feedback = seller_feedback(item, seller_cache)
+                if not allowed:
+                    continue
+                notify(item,mode,rate,feedback)
             seen[key]=end(item).isoformat()
             if not baseline: save(state)
             count+=1
