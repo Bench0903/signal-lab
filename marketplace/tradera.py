@@ -78,7 +78,7 @@ def notify(item, mode, rate):
 def main():
     missing=[k for k in KEYS if not os.getenv(k)]
     if missing:
-        print("Missing secrets:", ", ".join(missing)); return
+        raise SystemExit("Missing secrets: " + ", ".join(missing))
     rate=fx()
     now=datetime.now(timezone.utc)
     state=json.loads(STATE.read_text()) if STATE.exists() else {}
