@@ -91,12 +91,32 @@ def seller_feedback(item, cache):
     return cache[seller]
 
 def notify(item, mode, rate, feedback):
-    price=(item.get("maxBid") or item.get("nextBid")) if item.get("itemType") in AUCTION else item.get("buyItNowPrice")
-    label=f"{price} SEK / ca. {price/rate:.2f} EUR" if price is not None else "Preis unbekannt"
-    embed={"title":(item.get("shortDescription") or "Pokemon")[:256],"description":f"{label}\nGebote: {item.get('bidCount', 'unbekannt')}\nEnde: <t:{int(end(item).timestamp())}:R>","url":item.get("itemUrl") or f"https://www.tradera.com/item/{item['categoryId']}/{item['id']}","color":3447003}
-    embed["fields"]=[{"name":"Verkäufer","value":feedback,"inline":False}]
-    if (item.get("thumbnailLink") or "").startswith("https://"): embed["thumbnail"]={"url":item["thumbnailLink"]}
-    request(os.environ[KEYS[2 if mode=="vintage" else 3]],{"embeds":[embed],"allowed_mentions":{"parse":[]}})
+    auction = item.get("itemType") in AUCTION
+    price = (item.get("maxBid") or item.get("openingBid") or item.get("nextBid")) if auction else item.get("buyItNowPrice")
+    label = f"**{price/rate:,.2f} €**\n{price:,} SEK".replace(",", " ") if price is not None else "Unbekannt"
+    stamp = int(end(item).timestamp())
+    url = item.get("itemLink") or item.get("itemUrl") or f"https://www.tradera.com/item/{item['categoryId']}/{item['id']}"
+    embed = {
+        "author": {"name": "TRADERA  /  VINTAGE WATCH" if mode=="vintage" else "TRADERA  /  AUCTION WATCH"},
+        "title": (item.get("shortDescription") or "Pokemon")[:256],
+        "url": url,
+        "color": 0xC69B55 if mode=="vintage" else 0x348C82,
+        "fields": [
+            {"name": "💰 Aktuelles Gebot" if auction else "💰 Sofortkauf", "value": label, "inline": True},
+            {"name": "🔨 Gebote" if auction else "🏷️ Angebotsart", "value": str(item.get("bidCount", item.get("totalBids", "Unbekannt"))) if auction else "Festpreis", "inline": True},
+            {"name": "⏳ Endet", "value": f"<t:{stamp}:R>\n<t:{stamp}:f>", "inline": False},
+            {"name": "👤 Verkäufer", "value": feedback, "inline": False},
+            {"name": "🔗 Angebot", "value": f"[Auf Tradera ansehen]({url})", "inline": False}
+        ],
+        "footer": {"text": "Pokémon Marketplace Monitor • EUR-Richtwert ohne Versand und Gebühren"}
+    }
+    links = item.get("imageLinks") or []
+    picture = next((x for x in links if isinstance(x,str) and x.startswith("https://")), None) if isinstance(links,list) else None
+    if picture:
+        embed["image"] = {"url": picture}
+    elif (item.get("thumbnailLink") or "").startswith("https://"):
+        embed["thumbnail"] = {"url": item["thumbnailLink"]}
+    request(os.environ[KEYS[2 if mode=="vintage" else 3]], {"embeds":[embed],"allowed_mentions":{"parse":[]}})
     time.sleep(0.5)
 def main():
     missing=[k for k in KEYS if not os.getenv(k)]
