@@ -1,0 +1,101 @@
+import os, json, re, math, time, urllib.request, urllib.error, unicodedata
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+STATE = Path("marketplace/tradera-state.json")
+KEYS = ["TRADERA_APP_ID", "TRADERA_APP_KEY", "DISCORD_WEBHOOK_TRADERA_VINTAGE", "DISCORD_WEBHOOK_TRADERA_AUCTIONS"]
+AUCTION = {"Auction", "AuctionWithBuyItNow"}
+VINTAGE = re.compile(r"\b(?:199[89]|200[0-9]|2010|gold\s*star|shining|crystal|lv\.?\s*x|prime|vintage|silver\s*border|base\s*set|jungle|fossil|team\s*rocket|neo\s*(?:genesis|discovery|revelation|destiny)|ex\s*(?:ruby|sandstorm|dragon|hidden|fire|deoxys|emerald|unseen|delta|legend|power|crystal|holon)|gamla|aldre)\b")
+def normalize(s):
+    return "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(c))
+def vintage(title):
+    s = normalize(title)
+    if re.search(r"\b(expedition|aquapolis|skyridge)\b", s):
+        return bool(re.search(r"\bholo\b", s)) and not re.search(r"\bnon[ -]?holo\b|\breverse\b", s)
+    return bool(VINTAGE.search(s))
+def request(url, data=None, headers=None):
+    h = {"User-Agent":"PokemonMarketplaceMonitor/1.0", **(headers or {})}
+    if data is not None:
+        h["Content-Type"]="application/json"
+    req=urllib.request.Request(url, data=None if data is None else json.dumps(data).encode(), headers=h)
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as res:
+                raw=res.read()
+                return raw
+        except urllib.error.HTTPError as e:
+            if e.code not in (429,500,502,503,504) or attempt==2:
+                raise RuntimeError(f"HTTP {e.code}") from None
+            time.sleep(2**attempt)
+        except (OSError, TimeoutError):
+            if attempt==2: raise RuntimeError("Network request failed") from None
+            time.sleep(2**attempt)
+def api(path, data=None):
+    return json.loads(request("https://api.tradera.com/v4/"+path,data,{"X-App-Id":os.environ[KEYS[0]],"X-App-Key":os.environ[KEYS[1]]}))
+def fx():
+    root=ET.fromstring(request("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"))
+    return next(float(e.attrib["rate"]) for e in root.iter() if e.attrib.get("currency")=="SEK")
+def end(item):
+    return datetime.fromisoformat(item["endDate"].replace("Z","+00:00"))
+def search(query, mode, rate, now):
+    params={"searchWords":query,"categoryId":0,"mode":"And","itemStatus":"Active","itemType":"All","orderBy":"StartDateDescending","itemsPerPage":240}
+    if mode=="auctions":
+        params.update(itemType="Auction",orderBy="EndDateAscending",priceMinimum=math.ceil(50*rate),bidsMinimum=1)
+    for page in range(1,41):
+        result=api("search/advanced",{**params,"pageNumber":page})
+        if result.get("errors"): raise RuntimeError("Tradera search returned errors")
+        items=result.get("items") or []
+        for item in items:
+            if mode=="auctions" and end(item)>now+timedelta(hours=12): return
+            yield item
+        if not items or page>=result["totalNumberOfPages"]: return
+    print("WARNING: page limit reached", mode, query)
+def eligible(item, mode, rate, now):
+    title=normalize(item.get("shortDescription") or "")
+    if item.get("isEnded") or end(item)<=now: return False
+    if not re.search(r"\b(?:pokemon|pok[eé]monkort|pokemonkort)\b",title): return False
+    if re.search(r"\b(?:proxy|fake|replika|digital|online code|booster box|playmat|figur|plush)\b",title): return False
+    if mode=="vintage": return vintage(title)
+    return (item.get("itemType") in AUCTION and (item.get("bidCount") or 0)>=1
+            and (item.get("maxBid") or 0)>=50*rate and end(item)<=now+timedelta(hours=12))
+def save(state):
+    STATE.parent.mkdir(parents=True,exist_ok=True)
+    tmp=STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state,sort_keys=True),encoding="utf-8")
+    tmp.replace(STATE)
+def notify(item, mode, rate):
+    price=(item.get("maxBid") or item.get("nextBid")) if item.get("itemType") in AUCTION else item.get("buyItNowPrice")
+    label=f"{price} SEK / ca. {price/rate:.2f} EUR" if price is not None else "Preis unbekannt"
+    embed={"title":(item.get("shortDescription") or "Pokemon")[:256],"description":f"{label}\nGebote: {item.get('bidCount', 'unbekannt')}\nEnde: <t:{int(end(item).timestamp())}:R>","url":item.get("itemUrl") or f"https://www.tradera.com/item/{item['categoryId']}/{item['id']}","color":3447003}
+    if (item.get("thumbnailLink") or "").startswith("https://"): embed["thumbnail"]={"url":item["thumbnailLink"]}
+    request(os.environ[KEYS[2 if mode=="vintage" else 3]],{"embeds":[embed],"allowed_mentions":{"parse":[]}})
+    time.sleep(0.5)
+def main():
+    missing=[k for k in KEYS if not os.getenv(k)]
+    if missing:
+        print("Missing secrets:", ", ".join(missing)); return
+    rate=fx()
+    now=datetime.now(timezone.utc)
+    state=json.loads(STATE.read_text()) if STATE.exists() else {}
+    for mode in ("vintage","auctions"):
+        baseline=mode=="vintage" and mode not in state
+        seen=state.setdefault(mode,{})
+        # Keep only IDs and expiry dates, not listing content.
+        for key, expiry in list(seen.items()):
+            if datetime.fromisoformat(expiry)<now-timedelta(days=7): del seen[key]
+        found={}
+        for query in ("pokemon","pokemonkort"):
+            for item in search(query,mode,rate,now):
+                if eligible(item,mode,rate,now): found[str(item["id"])]=item
+        count=0
+        for key,item in found.items():
+            if key in seen: continue
+            if not baseline: notify(item,mode,rate)
+            seen[key]=end(item).isoformat()
+            if not baseline: save(state)
+            count+=1
+        save(state)
+        print(mode, "baseline" if baseline else "notified", count)
+if __name__=="__main__":
+    main()
