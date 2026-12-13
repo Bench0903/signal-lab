@@ -156,8 +156,6 @@ def main():
         for key,item in found.items():
             if key in seen: continue
             if not baseline:
-                if mode=="vintage" and count>=30:
-                    continue
                 allowed, feedback = seller_feedback(item, seller_cache)
                 if not allowed:
                     continue
@@ -165,10 +163,6 @@ def main():
             seen[key]=end(item).isoformat()
             if not baseline: save(state)
             count+=1
-        if mode=="vintage" and not baseline and count>=30:
-            remaining=sum(1 for key in found if key not in seen)
-            if remaining:
-                request(os.environ[KEYS[2]], {"content":f"Vintage Watch: {remaining} weitere mögliche Treffer nicht einzeln gemeldet (Sicherheitslimit 30).", "allowed_mentions":{"parse":[]}})
         save(state)
         print(mode, "baseline" if baseline else "notified", count)
 if __name__=="__main__":
