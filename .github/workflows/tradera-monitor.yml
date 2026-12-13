@@ -25,6 +25,7 @@ jobs:
           DISCORD_WEBHOOK_TRADERA_AUCTIONS: ${{ secrets.DISCORD_WEBHOOK_TRADERA_AUCTIONS }}
         run: |
           python -m py_compile marketplace/tradera.py
+          python -m unittest discover -s marketplace -p "test_*.py" -v
           python marketplace/tradera.py
       - name: Persist notification state
         if: always()
