@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
-from tradera import eligible, search, vintage, scan_vintage, vintage_cutoff, VINTAGE_TRACK_FROM
+from tradera import eligible, search, vintage, scan_vintage, vintage_cutoff, VINTAGE_TRACK_FROM, targeted_vintage, GOLD_STAR_CARDS
 
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
 def listing(**kwargs):
@@ -110,6 +110,52 @@ class VintageIncrementalTests(unittest.TestCase):
         self.assertFalse(eligible(self.item(3,"Pokemon Skyridge non-holo"),"vintage",11.5,self.NOW))
         self.assertFalse(eligible(self.item(4,"Pokemon Shining Fates"),"vintage",11.5,self.NOW))
 
+class TargetedVintageTests(unittest.TestCase):
+    def test_all_original_gold_stars_english_and_japanese(self):
+        self.assertEqual(len(GOLD_STAR_CARDS),27)
+        self.assertEqual(sum(len(row[4]) for row in GOLD_STAR_CARDS),30)
+        for en, jp, en_number, en_set, jp_variants in GOLD_STAR_CARDS:
+            with self.subTest(card=en, number=en_number):
+                self.assertTrue(targeted_vintage(f"{en} {en_number}"))
+            for jp_number, jp_set in jp_variants:
+                with self.subTest(card=en, number=jp_number):
+                    self.assertTrue(targeted_vintage(f"{en} {jp_number}"))
+                    self.assertTrue(targeted_vintage(f"{jp} {jp_number}"))
+
+    def test_common_listing_formats(self):
+        for title in ("Mew ☆", "レックウザ★", "Rayquaza #067 Clash of the Blue Sky",
+                      "Rayquaza 67 / 82 JP", "Umbreon 026 PLAY", "Jolteon #027 WCP",
+                      "Pikachu 1/2 Gift Box", "Mewtwo 002/002"):
+            with self.subTest(title=title):
+                self.assertTrue(targeted_vintage(title))
+
+    def test_lugia_aquapolis_without_holo(self):
+        for title in ("Lugia Aquapolis", "Lugia 149/147", "Crystal Lugia",
+                      "Lugia 090/087", "ルギア 90/87", "Lugia Wind from the Sea"):
+            with self.subTest(title=title):
+                self.assertTrue(vintage(title))
+        for title in ("Lugia 142/103", "Lugia Aquapolis Non Holo", "Lugia V 186/195",
+                      "Lugia 149/1470"):
+            with self.subTest(title=title):
+                self.assertFalse(targeted_vintage(title))
+
+    def test_no_modern_or_unrelated_targeted_cards(self):
+        for title in ("Pikachu 1/2", "Pikachu VSTAR 001/002", "Rayquaza VMAX 218/203",
+                      "Mewtwo 101/101", "101/101", "Pikachu 104/1100",
+                      "Umbreon Gold Star Celebrations", "Greninja Gold Star"):
+            with self.subTest(title=title):
+                self.assertFalse(targeted_vintage(title))
+        self.assertFalse(vintage("Umbreon Gold Star Celebrations"))
+        self.assertFalse(vintage("Greninja Gold Star"))
+
+    def test_existing_general_filter_remains(self):
+        self.assertTrue(vintage("Pokemon Expedition Holo 2002"))
+        self.assertTrue(vintage("Pokemon Arcanine ex Legend Maker"))
+        self.assertTrue(vintage("Pokemon Gengar Prime"))
+        self.assertTrue(vintage("Pokemon Palkia Lv.X"))
+        self.assertFalse(vintage("Pokemon Aquapolis Non Holo"))
+
 if __name__=="__main__":
     unittest.main()
+
 
