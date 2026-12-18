@@ -155,6 +155,23 @@ class TargetedVintageTests(unittest.TestCase):
         self.assertTrue(vintage("Pokemon Palkia Lv.X"))
         self.assertFalse(vintage("Pokemon Aquapolis Non Holo"))
 
+class RemovedVintageSetsTests(unittest.TestCase):
+    def test_excluded_even_with_date_vintage_or_holo(self):
+        for title in ("Pokemon Base Set 1999 Pikachu", "Pokemon Base Set 2 2000",
+                      "Pokemon Jungle 1999 Non Holo", "Pokemon Fossil 1999 Holo",
+                      "Pokemon Basis-Set 1999", "Pokemon Dschungel 1999",
+                      "Pokemon Fossil Vintage PSA 10", "Pokemon Base-Set Holo"):
+            with self.subTest(title=title):
+                self.assertFalse(vintage(title))
+                self.assertFalse(eligible(listing(shortDescription=title), "vintage", 11.5, NOW))
+
+    def test_expedition_base_set_still_requires_holo(self):
+        self.assertTrue(vintage("Pokemon Expedition Base Set Holo 2002"))
+        self.assertFalse(vintage("Pokemon Expedition Base Set Non Holo 2002"))
+
+    def test_auction_filter_not_changed(self):
+        self.assertTrue(eligible(listing(shortDescription="Pokemon Jungle 1999 Holo"), "auctions", 11.5, NOW))
+
 if __name__=="__main__":
     unittest.main()
 
