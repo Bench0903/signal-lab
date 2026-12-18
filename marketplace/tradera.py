@@ -12,7 +12,7 @@ VINTAGE_TRACK_FROM = datetime(2026, 12, 18, 14, 14, tzinfo=timezone.utc)
 VINTAGE_OVERLAP = timedelta(minutes=10)  # search-index delay tolerance
 POKEMON = re.compile(r"\bpokemon(?:[- ]?(?:kort(?:en|et)?|kart(?:e|en)|cards?))?\b")
 VINTAGE_SEARCHES = (("", 293307), ("pokemon", 0), ("pokemonkort", 0), ("pokemonkarte", 0))
-VINTAGE = re.compile(r"\b(?:199[89]|200[0-9]|2010|gold[\s-]*star|shining|crystal|lv\.?\s*x|prime|vintage|dragon\s*frontiers|crystal\s*guardians|holon\s*phantoms|delta\s*species|legend\s*maker|unseen\s*forces|power\s*keepers|hidden\s*legends|fire\s*red\s*leaf\s*green|ruby\s*(?:and|&)\s*sapphire|silver\s*border|base\s*set|jungle|fossil|team\s*rocket|neo\s*(?:genesis|discovery|revelation|destiny)|ex\s*(?:ruby|sandstorm|dragon|hidden|fire|deoxys|emerald|unseen|delta|legend|power|crystal|holon))\b")
+VINTAGE = re.compile(r"\b(?:199[89]|200[0-9]|2010|gold[\s-]*star|shining|crystal|lv\.?\s*x|prime|vintage|dragon\s*frontiers|crystal\s*guardians|holon\s*phantoms|delta\s*species|legend\s*maker|unseen\s*forces|power\s*keepers|hidden\s*legends|fire\s*red\s*leaf\s*green|ruby\s*(?:and|&)\s*sapphire|silver\s*border|team\s*rocket|neo\s*(?:genesis|discovery|revelation|destiny)|ex\s*(?:ruby|sandstorm|dragon|hidden|fire|deoxys|emerald|unseen|delta|legend|power|crystal|holon))\b")
 def normalize(s):
     return "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(c))
 # Original 2004–2007 Gold Stars: English, Japanese, including PLAY and WCP.
@@ -113,8 +113,14 @@ def targeted_vintage(title):
                 return True
     return False
 
+EXCLUDED_VINTAGE_SETS = re.compile(r"\b(?:base[\s-]*set|basis[\s-]*set|grund[\s-]*set|bas[\s-]*set|jungle|dschungel|fossil)\b")
+EXPEDITION_BASE_SET = re.compile(r"\bexpedition[\s-]+base[\s-]*set\b")
+
 def vintage(title):
     s = normalize(title)
+    # Expedition's official name is Expedition Base Set, not the original Base Set.
+    if EXCLUDED_VINTAGE_SETS.search(EXPEDITION_BASE_SET.sub("expedition", s)):
+        return False
     if EXPLICIT_GOLD_STAR.search(s) and MODERN_REPRINT.search(s):
         return False
     if targeted_vintage(s):
