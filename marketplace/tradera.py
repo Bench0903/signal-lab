@@ -15,8 +15,110 @@ VINTAGE_SEARCHES = (("", 293307), ("pokemon", 0), ("pokemonkort", 0), ("pokemonk
 VINTAGE = re.compile(r"\b(?:199[89]|200[0-9]|2010|gold[\s-]*star|shining|crystal|lv\.?\s*x|prime|vintage|dragon\s*frontiers|crystal\s*guardians|holon\s*phantoms|delta\s*species|legend\s*maker|unseen\s*forces|power\s*keepers|hidden\s*legends|fire\s*red\s*leaf\s*green|ruby\s*(?:and|&)\s*sapphire|silver\s*border|base\s*set|jungle|fossil|team\s*rocket|neo\s*(?:genesis|discovery|revelation|destiny)|ex\s*(?:ruby|sandstorm|dragon|hidden|fire|deoxys|emerald|unseen|delta|legend|power|crystal|holon))\b")
 def normalize(s):
     return "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(c))
+# Original 2004–2007 Gold Stars: English, Japanese, including PLAY and WCP.
+# The same Pokémon can have several Japanese variants; preserve leading zero aliases.
+GOLD_STAR_CARDS = (
+    ("Mudkip", "ミズゴロウ", "107/109", "Team Rocket Returns", (("033/084", "Rocket Gang Strikes Back"),)),
+    ("Torchic", "アチャモ", "108/109", "Team Rocket Returns", (("020/084", "Rocket Gang Strikes Back"),)),
+    ("Treecko", "キモリ", "109/109", "Team Rocket Returns", (("011/084", "Rocket Gang Strikes Back"),)),
+    ("Latias", "ラティアス", "105/107", "Deoxys", (("065/082", "Clash of the Blue Sky"),)),
+    ("Latios", "ラティオス", "106/107", "Deoxys", (("066/082", "Clash of the Blue Sky"),)),
+    ("Rayquaza", "レックウザ", "107/107", "Deoxys", (("067/082", "Clash of the Blue Sky"),)),
+    ("Entei", "エンテイ", "113/115", "Unseen Forces", (("019/106", "Golden Sky Silvery Ocean"),)),
+    ("Raikou", "ライコウ", "114/115", "Unseen Forces", (("039/106", "Golden Sky Silvery Ocean"),)),
+    ("Suicune", "スイクン", "115/115", "Unseen Forces", (("032/106", "Golden Sky Silvery Ocean"),)),
+    ("Groudon", "グラードン", "111/113", "Delta Species", (("056/086", "Holon Research Tower"),)),
+    ("Kyogre", "カイオーガ", "112/113", "Delta Species", (("028/086", "Holon Research Tower"),)),
+    ("Metagross", "メタグロス", "113/113", "Delta Species", (("075/086", "Holon Research Tower"),)),
+    ("Regice", "レジアイス", "90/92", "Legend Maker", (("033/086", "Mirage Forest"),)),
+    ("Regirock", "レジロック", "91/92", "Legend Maker", (("059/086", "Mirage Forest"),)),
+    ("Registeel", "レジスチル", "92/92", "Legend Maker", (("076/086", "Mirage Forest"),)),
+    ("Gyarados", "ギャラドス", "102/110", "Holon Phantoms", (("008/052", "Holon Phantom"),)),
+    ("Mewtwo", "ミュウツー", "103/110", "Holon Phantoms", (("002/002", "Gift Box"),)),
+    ("Pikachu", "ピカチュウ", "104/110", "Holon Phantoms", (("001/002", "Gift Box"),)),
+    ("Alakazam", "フーディン", "99/100", "Crystal Guardians", (("033/075", "Miracle Crystal"),)),
+    ("Celebi", "セレビィ", "100/100", "Crystal Guardians", (("004/075", "Miracle Crystal"),)),
+    ("Charizard", "リザードン", "100/101", "Dragon Frontiers", (("052/068", "Offense and Defense of the Furthest Ends"),)),
+    ("Mew", "ミュウ", "101/101", "Dragon Frontiers", (("015/068", "Offense and Defense of the Furthest Ends"),)),
+    ("Flareon", "ブースター", "100/108", "Power Keepers", (("024/PLAY", "Players Club"), ("011/108", "World Champions Pack"))),
+    ("Jolteon", "サンダース", "101/108", "Power Keepers", (("023/PLAY", "Players Club"), ("027/108", "World Champions Pack"))),
+    ("Vaporeon", "シャワーズ", "102/108", "Power Keepers", (("022/PLAY", "Players Club"), ("015/108", "World Champions Pack"))),
+    ("Espeon", "エーフィ", "16/17", "POP Series 5", (("025/PLAY", "Players Club"),)),
+    ("Umbreon", "ブラッキー", "17/17", "POP Series 5", (("026/PLAY", "Players Club"),)),
+)
+
+MODERN_REPRINT = re.compile(r"\b(?:celebrations|greninja|vmax|vstar|gx|25th|30th|25\s*anniversary|30\s*anniversary|25\s*jahre|30\s*jahre|sws[h]?\s*144|world\s*championships?\s*(?:deck|replica)|reprint|repro)\b")
+EXPLICIT_GOLD_STAR = re.compile(r"\bgold[\s-]*star\b|" + re.escape(normalize("ゴールドスター")))
+STAR_SUFFIX = r"\s*(?:[☆★]|\*|\b(?:star|gs)\b|" + re.escape(normalize("スター")) + r")"
+LUGIA_NAME = re.compile(r"\blugia\b|" + re.escape(normalize("ルギア")))
+
+def number_pattern(number):
+    numerator, denominator = number.lower().split("/")
+    left = r"0*" + str(int(numerator))
+    right = (r"0*" + str(int(denominator))) if denominator.isdecimal() else re.escape(denominator)
+    separator = r"\s*(?:/|-|\bof\b)\s*" if denominator.isdecimal() else r"\s*(?:/|-|\s)\s*"
+    return re.compile(r"(?<!\d)" + left + separator + right + r"(?![\w/])")
+
+def name_pattern(en, jp):
+    return re.compile(r"(?:\b" + re.escape(normalize(en)) + r"\b|" + re.escape(normalize(jp)) + r")")
+
+def card_rules():
+    for en, jp, en_number, en_set, jp_variants in GOLD_STAR_CARDS:
+        name = name_pattern(en, jp)
+        variants = ((en_number, en_set), *jp_variants)
+        compiled = []
+        for number, set_name in variants:
+            numerator = number.split("/")[0]
+            set_expression = re.compile(r"\b" + r"[\s,.-]+".join(map(re.escape, normalize(set_name).split())) + r"\b")
+            if set_name == "Players Club":
+                set_expression = re.compile(r"\b(?:players?\s*club|play\s*promo)\b")
+            elif set_name == "World Champions Pack":
+                set_expression = re.compile(r"\b(?:world\s*champions\s*pack|wcp)\b")
+            compiled.append((number_pattern(number),
+                             re.compile(r"(?<![\w/])0*" + str(int(numerator)) + r"(?![\w/])"),
+                             set_expression))
+        yield name, re.compile(name.pattern + STAR_SUFFIX), compiled
+
+GOLD_STAR_RULES = tuple(card_rules())
+GIFT_BOX_AMBIGUOUS = re.compile(r"(?<!\d)[12]\s*(?:/|-|\bof\b)\s*0*2(?!\d)")
+GIFT_BOX_CONTEXT = re.compile(r"\b(?:gift\s*box|2005|lucario)\b")
+LUGIA_NUMBERS = (number_pattern("149/147"), number_pattern("090/087"))
+
+def targeted_vintage(title):
+    """Match original grails even when sellers omit Gold Star, holo or vintage."""
+    s = normalize(title)
+    if MODERN_REPRINT.search(s):
+        return False
+    if LUGIA_NAME.search(s):
+        if not re.search(r"\b(?:non[ -]?holo|reverse)\b", s):
+            if (re.search(r"\b(?:aquapolis|crystal|wind\s+from\s+the\s+sea)\b", s)
+                    or normalize("海からの風") in s or any(n.search(s) for n in LUGIA_NUMBERS)):
+                return True
+    if EXPLICIT_GOLD_STAR.search(s):
+        return True
+    for name, named_star, variants in GOLD_STAR_RULES:
+        if not name.search(s):
+            continue
+        if named_star.search(s):
+            return True
+        for full, short, set_name in variants:
+            if full.search(s):
+                # "Pikachu 1/2" is also used for unrelated cards. Require the
+                # printed JP zero-padded number or Gift Box context in that case.
+                if (set_name.pattern == r"\bgift[\s,.-]+box\b"
+                        and GIFT_BOX_AMBIGUOUS.search(s) and not GIFT_BOX_CONTEXT.search(s)):
+                    continue
+                return True
+            if short.search(s) and set_name.search(s):
+                return True
+    return False
+
 def vintage(title):
     s = normalize(title)
+    if EXPLICIT_GOLD_STAR.search(s) and MODERN_REPRINT.search(s):
+        return False
+    if targeted_vintage(s):
+        return True
     if re.search(r"\b(expedition|aquapolis|skyridge)\b", s):
         return bool(re.search(r"\bholo\b", s)) and not re.search(r"\bnon[ -]?holo\b|\breverse\b", s)
     return bool(VINTAGE.search(s))
@@ -266,3 +368,4 @@ def main():
         raise SystemExit("Failed monitor scan(s): " + ", ".join(failures))
 if __name__=="__main__":
     main()
+
