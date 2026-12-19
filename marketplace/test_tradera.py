@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
-from tradera import eligible, search, vintage, scan_vintage, vintage_cutoff, VINTAGE_TRACK_FROM, targeted_vintage, GOLD_STAR_CARDS
+from tradera import eligible, search, vintage, scan_vintage, vintage_cutoff, VINTAGE_TRACK_FROM, targeted_vintage, GOLD_STAR_CARDS, original_gold_star, PRIORITY_POKEMON
 
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
 def listing(**kwargs):
@@ -106,7 +106,7 @@ class VintageIncrementalTests(unittest.TestCase):
 
     def test_category_title_and_vintage_sets(self):
         self.assertTrue(eligible(self.item(1,"Mew Goldstar Dragon Frontiers"),"vintage",11.5,self.NOW,True))
-        self.assertTrue(eligible(self.item(2,"Pokémonkarte Crystal Guardians"),"vintage",11.5,self.NOW))
+        self.assertTrue(eligible(self.item(2,"Pokémonkarte Charizard Crystal Guardians"),"vintage",11.5,self.NOW))
         self.assertFalse(eligible(self.item(3,"Pokemon Skyridge non-holo"),"vintage",11.5,self.NOW))
         self.assertFalse(eligible(self.item(4,"Pokemon Shining Fates"),"vintage",11.5,self.NOW))
 
@@ -170,7 +170,60 @@ class RemovedVintageSetsTests(unittest.TestCase):
         self.assertFalse(vintage("Pokemon Expedition Base Set Non Holo 2002"))
 
     def test_auction_filter_not_changed(self):
-        self.assertTrue(eligible(listing(shortDescription="Pokemon Jungle 1999 Holo"), "auctions", 11.5, NOW))
+        self.assertTrue(eligible(listing(shortDescription="Pokemon Pikachu Jungle 1999 Holo"), "auctions", 11.5, NOW))
+
+class SharedNoiseFilterTests(unittest.TestCase):
+    def assert_both(self, title, allowed):
+        for mode in ("vintage", "auctions"):
+            with self.subTest(title=title, mode=mode):
+                self.assertEqual(eligible(listing(shortDescription=title), mode, 11.5, NOW), allowed)
+
+    def test_all_20_whitelisted_species_aliases(self):
+        self.assertEqual(len(PRIORITY_POKEMON), 20)
+        for aliases in PRIORITY_POKEMON:
+            for alias in aliases:
+                self.assert_both(f"Pokemon {alias} Vintage 2005 Holo", True)
+
+    def test_unwanted_species_and_generic_titles(self):
+        for title in ("Pokemon Arbok Vintage 2004", "Pokemon Arcanine ex Legend Maker",
+                      "Pokemon Treecko 2004", "Pokemon Blastoise 1999",
+                      "Pokemon Vintage 2005 PSA 10", "Pokemon Mewing Vintage"):
+            self.assert_both(title, False)
+
+    def test_original_gold_stars_exempt_in_both_channels(self):
+        for en, jp, en_number, en_set, jp_variants in GOLD_STAR_CARDS:
+            self.assert_both(f"Pokemon {en} {en_number}", True)
+            for jp_number, jp_set in jp_variants:
+                self.assert_both(f"Pokemon {jp} {jp_number}", True)
+        self.assert_both("Pokemon Regirock Gold Star PSA 8", True)
+        self.assert_both("Pokemon Pikachu 001/002 Gift Box", True)
+        self.assert_both("Pokemon Mewtwo 2/2 Gift Box", True)
+        self.assert_both("Pokemon Arbok Goldstar reprint", False)
+
+    def test_packs_and_boxes_always_filtered(self):
+        for title in ("Pokemon Charizard Booster Box 2004", "Pokemon Pikachu Top Trainer Box 2005",
+                      "Pokemon Rayquaza Elite Trainer Box 2005", "Pokemon Mew Top-Trainer-Box",
+                      "Pokemon Pikachu ETB", "Pokemon Mewtwo boosterbox", "Pokemon Lugia boosterpaket",
+                      "Pokemon Pikachu booster låda", "Pokemon Gengar boosterlåda",
+                      "Pokemon Charizard Display", "Pokemon Pikachu Tin", "Pokemon Pikachu plåtburk", "Pokemon Charizard Boosterpackung",
+                      "Pokemon Pikachu Build & Battle", "Pokemon Gengar Trainer Toolkit",
+                      "Pokemon Pikachu Ultra Premium Collection", "Pokemon Pikachu UPC",
+                      "Pokemon Umbreon Gold Star booster pack", "Pokemon Jolteon Gold Star sealed boosterbox",
+                      "Pokemon Pikachu 001/002 Gift Box unopened", "Pokemon Charizard mystery pack",
+                      "Pokemon Charizard 2005 ボックス", "Pokemon Gengar 2005 ブースターパック",
+                      "Pokemon Mew Binder", "Pokemon Rayquaza Collection Box"):
+            self.assert_both(title, False)
+
+    def test_other_single_card_filters_unchanged(self):
+        self.assert_both("Pokemon Charizard 2004 Holo", True)
+        self.assert_both("Pokemonkarte Dragoran 2005 PSA 9", True)
+        self.assert_both("Pokemon Pikachukort 2005", True)
+        self.assert_both("ポケモンカード ピカチュウ 104/110", True)
+        self.assert_both("Pokemon Lugia 149/147", True)
+        self.assert_both("Pokemon Charizard Box Topper 2002", True)
+        self.assert_both("Pokemon Flareon 011/108 World Champions Pack", True)
+        self.assertFalse(eligible(listing(shortDescription="Pokemon Rayquaza 2024"), "vintage", 11.5, NOW))
+        self.assertTrue(eligible(listing(shortDescription="Pokemon Rayquaza 2024"), "auctions", 11.5, NOW))
 
 if __name__=="__main__":
     unittest.main()
