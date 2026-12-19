@@ -143,6 +143,8 @@ PRIORITY_POKEMON = (
     ("Celebi", "セレビィ"),
     ("Enton", "Psyduck", "コダック", "Psykokwak"),
     ("Karpador", "Magikarp", "コイキング", "Magicarpe"),
+    ("Psiana", "Espeon", "エーフィ", "Mentali"),
+    ("Relaxo", "Snorlax", "カビゴン", "Ronflex"),
 )
 
 # Latin names need word boundaries (no matching an arbitrary substring). A
