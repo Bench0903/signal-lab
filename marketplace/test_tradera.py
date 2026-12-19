@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
-from tradera import eligible, search, vintage, scan_vintage, vintage_cutoff, VINTAGE_TRACK_FROM, targeted_vintage, GOLD_STAR_CARDS, original_gold_star, PRIORITY_POKEMON
+from tradera import eligible, search, vintage, scan_vintage, vintage_cutoff, VINTAGE_TRACK_FROM, targeted_vintage, GOLD_STAR_CARDS, original_gold_star, PRIORITY_POKEMON, vintage_collection, notify
 
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
 def listing(**kwargs):
@@ -224,6 +224,54 @@ class SharedNoiseFilterTests(unittest.TestCase):
         self.assert_both("Pokemon Flareon 011/108 World Champions Pack", True)
         self.assertFalse(eligible(listing(shortDescription="Pokemon Rayquaza 2024"), "vintage", 11.5, NOW))
         self.assertTrue(eligible(listing(shortDescription="Pokemon Rayquaza 2024"), "auctions", 11.5, NOW))
+
+class VintageCollectionTests(unittest.TestCase):
+    def assert_both(self, title, allowed):
+        for mode in ("vintage", "auctions"):
+            with self.subTest(title=title, mode=mode):
+                self.assertEqual(eligible(listing(shortDescription=title), mode, 11.5, NOW), allowed)
+
+    def test_collection_without_named_pokemon(self):
+        for title in ("Gammal Pokémon samling", "Pokémon collection 1999–2007",
+                      "Pokémonkort från barndomen", "Pokémon Sammlung EX Era",
+                      "Altes Pokémonalbum mit Karten", "Gamla Pokémonkort i pärm",
+                      "Äldre Pokémonkortsamling", "Pokemon 2005 bulk lot",
+                      "Pokemon vintage binder with cards", "Pokemon 50 gamla kort", "Pokemon gammal samling i pärm", "Pokemon collection 1996",
+                      "Pokemon blandad samling Base Set och Neo Genesis",
+                      "Pokemon Sammlung 2002 Aquapolis", "Pokemon vintage bundle of cards"):
+            with self.subTest(title=title):
+                self.assertTrue(vintage_collection(title))
+                self.assert_both(title, True)
+
+    def test_sealed_accessories_modern_and_empty(self):
+        for title in ("Pokemon Sammlung moderner Karten aus 2025", "Pokemon Pikachu Sammlung 2025",
+                      "Pokemon Sammlung", "Pokemon Booster Box Sammlung 1999",
+                      "Pokemon vintage sealed collection", "Pokemon vintage album only",
+                      "Pokemon altes leeres Album", "Pokemon vintage Tom pärm",
+                      "Pokemon vintage binder without cards", "Pokemon vintage binder",
+                      "Pokemon gamla album", "Pokemon old album collection", "Pokemon vintage collection 2025", "Pokemon vintage collection boosterpaket",
+                      "Pokemon Base Set Sammlung 1999", "Pokemon Fossil collection 1999"):
+            self.assert_both(title, False)
+
+    def test_single_card_collection_set_not_treated_as_lot(self):
+        self.assertFalse(vintage_collection("Pokemon Charizard Legendary Collection Holo 2002"))
+        self.assertTrue(eligible(listing(shortDescription="Pokemon Charizard Legendary Collection Holo 2002"), "vintage", 11.5, NOW))
+        self.assertFalse(eligible(listing(shortDescription="Pokemon Arbok Legendary Collection 2002"), "vintage", 11.5, NOW))
+        self.assertFalse(eligible(listing(shortDescription="Pokemon Arbok 2004"), "vintage", 11.5, NOW))
+
+    def test_new_collection_no_min_price_auction_threshold_remains(self):
+        item=listing(shortDescription="Pokemon gammal samling", maxBid=10, bidCount=0)
+        self.assertTrue(eligible(item, "vintage", 11.5, NOW))
+        self.assertFalse(eligible(item, "auctions", 11.5, NOW))
+        self.assertFalse(eligible(listing(shortDescription="Pokemon gammal samling", bidCount=0), "auctions", 11.5, NOW))
+
+    def test_collection_discord_label(self):
+        item=listing(shortDescription="Pokemon gammal samling", categoryId=293307)
+        with patch("tradera.request") as request, patch("tradera.time.sleep"), \
+                patch.dict("os.environ", {"DISCORD_WEBHOOK_TRADERA_VINTAGE":"https://example.test"}):
+            notify(item, "vintage", 11.5, "ok")
+        embed=request.call_args.args[1]["embeds"][0]
+        self.assertIn("VINTAGE COLLECTION", embed["author"]["name"])
 
 if __name__=="__main__":
     unittest.main()
