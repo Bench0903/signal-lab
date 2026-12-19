@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
-from tradera import eligible, search, vintage, scan_vintage, vintage_cutoff, VINTAGE_TRACK_FROM, targeted_vintage, GOLD_STAR_CARDS, original_gold_star, PRIORITY_POKEMON, vintage_collection, notify
+from tradera import eligible, search, vintage, scan_vintage, vintage_cutoff, VINTAGE_TRACK_FROM, targeted_vintage, GOLD_STAR_CARDS, original_gold_star, PRIORITY_POKEMON, vintage_collection, notify, feedback_label, seller_feedback, main
 
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
 def listing(**kwargs):
@@ -47,7 +47,7 @@ class VintageIncrementalTests(unittest.TestCase):
     def item(self, key, title="Mew Goldstar? d 101/101 Dragon Frontiers Pokémonkarte"):
         return listing(id=key, shortDescription=title, endDate=(self.NOW+timedelta(days=20)).isoformat())
 
-    def run_scan(self, state, pages, dates, notify_error=None, seller=True):
+    def run_scan(self, state, pages, dates, notify_error=None, feedback="ok"):
         calls = []
         def api(path, data=None):
             calls.append((path,data))
@@ -58,7 +58,7 @@ class VintageIncrementalTests(unittest.TestCase):
         with patch("tradera.VINTAGE_SEARCHES", (("pokemon",0),)), \
                 patch("tradera.api",side_effect=api), \
                 patch("tradera.save"), \
-                patch("tradera.seller_feedback",return_value=(seller,"ok")), \
+                patch("tradera.seller_feedback",return_value=feedback), \
                 patch("tradera.notify",side_effect=notify_error) as notify:
             scan_vintage(state,11.5,self.NOW,{})
             return calls,[call.args[0]["id"] for call in notify.call_args_list]
@@ -99,10 +99,12 @@ class VintageIncrementalTests(unittest.TestCase):
             self.run_scan(state,[[self.item(1)]],{1:self.NOW-timedelta(minutes=1)},RuntimeError("discord down"))
         self.assertEqual(state["vintage_last_success"],old)
 
-    def test_seller_filter_retained(self):
-        state={}
-        _,sent=self.run_scan(state,[[self.item(1)]],{1:self.NOW-timedelta(minutes=1)},seller=False)
-        self.assertEqual(sent,[])
+    def test_low_or_missing_seller_feedback_does_not_block(self):
+        for feedback in ("50.0% positiv · 2 Bewertungen (12 Monate)", "0 Bewertungen (12 Monate)", "⚠️ Verkäuferbewertungen nicht verfügbar"):
+            with self.subTest(feedback=feedback):
+                state={}
+                _,sent=self.run_scan(state,[[self.item(1)]],{1:self.NOW-timedelta(minutes=1)},feedback=feedback)
+                self.assertEqual(sent,[1])
 
     def test_category_title_and_vintage_sets(self):
         self.assertTrue(eligible(self.item(1,"Mew Goldstar Dragon Frontiers"),"vintage",11.5,self.NOW,True))
@@ -272,6 +274,37 @@ class VintageCollectionTests(unittest.TestCase):
             notify(item, "vintage", 11.5, "ok")
         embed=request.call_args.args[1]["embeds"][0]
         self.assertIn("VINTAGE COLLECTION", embed["author"]["name"])
+
+class SellerFeedbackDisplayTests(unittest.TestCase):
+    def test_feedback_values_and_missing(self):
+        for p,n,expected in [(1,1,"50.0% positiv · 2 Bewertungen (12 Monate)"),
+                             (3,0,"100.0% positiv · 3 Bewertungen (12 Monate)"),
+                             (0,0,"0 Bewertungen (12 Monate) · keine Bewertungsquote"),
+                             (90,10,"90.0% positiv · 100 Bewertungen (12 Monate)")]:
+            self.assertEqual(feedback_label({"lastTwelveMonth":{"totalPositive":p,"totalNegative":n}}),expected)
+        self.assertIn("nicht verfügbar",feedback_label(None))
+        self.assertIn("nicht verfügbar",feedback_label({"lastTwelveMonth":{"totalPositive":-1,"totalNegative":0}}))
+
+    def test_auction_notified_despite_low_feedback(self):
+        item=listing(endDate=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat())
+        feedback="50.0% positiv · 2 Bewertungen (12 Monate)"
+        with patch.dict("os.environ",{"TRADERA_APP_ID":"test","TRADERA_APP_KEY":"test","DISCORD_WEBHOOK_TRADERA_VINTAGE":"test","DISCORD_WEBHOOK_TRADERA_AUCTIONS":"test"}), \
+                patch("tradera.STATE") as state, patch("tradera.fx",return_value=11.5), \
+                patch("tradera.search",return_value=[item]), patch("tradera.scan_vintage"), \
+                patch("tradera.seller_feedback",return_value=feedback), patch("tradera.save"), \
+                patch("tradera.notify") as send:
+            state.exists.return_value=False
+            main()
+        send.assert_called_once_with(item,"auctions",11.5,feedback)
+
+    def test_feedback_displayed_in_both_webhooks(self):
+        item=listing(categoryId=293307)
+        for mode,env_key in (("vintage","DISCORD_WEBHOOK_TRADERA_VINTAGE"),("auctions","DISCORD_WEBHOOK_TRADERA_AUCTIONS")):
+            for feedback in ("50.0% positiv · 2 Bewertungen (12 Monate)","⚠️ Verkäuferbewertungen nicht verfügbar"):
+                with patch("tradera.request") as request, patch("tradera.time.sleep"), patch.dict("os.environ",{env_key:"https://example.test"}):
+                    notify(item,mode,11.5,feedback)
+                fields=request.call_args.args[1]["embeds"][0]["fields"]
+                self.assertEqual(next(field["value"] for field in fields if "Verkäufer" in field["name"]),feedback)
 
 if __name__=="__main__":
     unittest.main()
