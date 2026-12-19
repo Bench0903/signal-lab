@@ -362,7 +362,7 @@ def scan_vintage(state, rate, now, seller_cache):
     cutoff = vintage_cutoff(state)
     seen = state.setdefault("vintage", {})
     starts, checked = {}, set()
-    pages = scanned = candidates = too_old = rejected = sent = 0
+    pages = scanned = candidates = too_old = sent = 0
     print(f"vintage scan window {cutoff.isoformat()} -> {now.isoformat()}", flush=True)
     for query, category in VINTAGE_SEARCHES:
         params = dict(searchWords=query, categoryId=category, mode="And",
@@ -397,10 +397,7 @@ def scan_vintage(state, rate, now, seller_cache):
                 if not cutoff <= started <= now:
                     too_old += 1
                     continue
-                allowed, feedback = seller_feedback(item,seller_cache)
-                if not allowed:
-                    rejected += 1
-                    continue
+                feedback = seller_feedback(item,seller_cache)
                 notify({**item,"startDate":started.isoformat()}, "vintage", rate, feedback)
                 seen[key] = end(item).isoformat()
                 save(state)  # retain Discord delivery IDs even if later requests fail
@@ -418,33 +415,36 @@ def scan_vintage(state, rate, now, seller_cache):
     state["vintage_last_success"] = now.isoformat()
     state.pop("scanned_vintage", None)  # legacy full inventory cache no longer used
     save(state)
-    print(f"vintage notified {sent}; pages={pages} results={scanned} candidates={candidates} outside_window={too_old} seller_rejected={rejected} detail_lookups={len(starts)}", flush=True)
+    print(f"vintage notified {sent}; pages={pages} results={scanned} candidates={candidates} outside_window={too_old} detail_lookups={len(starts)}", flush=True)
 
 def save(state):
     STATE.parent.mkdir(parents=True,exist_ok=True)
     tmp=STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(state,sort_keys=True),encoding="utf-8")
     tmp.replace(STATE)
-def feedback_decision(summary):
+def feedback_label(summary):
+    """Display available seller feedback without affecting listing eligibility."""
     period = summary.get("lastTwelveMonth") if isinstance(summary, dict) else None
     if not isinstance(period, dict):
-        return True, "⚠️ Verkäuferbewertungen nicht verfügbar"
+        return "⚠️ Verkäuferbewertungen nicht verfügbar"
     p, n = period.get("totalPositive"), period.get("totalNegative")
     if type(p) is not int or type(n) is not int or min(p,n)<0:
-        return True, "⚠️ Verkäuferbewertungen nicht verfügbar"
+        return "⚠️ Verkäuferbewertungen nicht verfügbar"
     total = p+n
-    pct = 100*p/total if total else 0
-    return total>=10 and 100*p>=90*total, f"{pct:.1f}% positiv · {total} Bewertungen (12 Monate)"
+    if not total:
+        return "0 Bewertungen (12 Monate) · keine Bewertungsquote"
+    pct = 100*p/total
+    return f"{pct:.1f}% positiv · {total} Bewertungen (12 Monate)"
 
 def seller_feedback(item, cache):
     seller = item.get("sellerId")
     if not seller:
-        return feedback_decision(None)
+        return feedback_label(None)
     if seller not in cache:
         try:
-            cache[seller] = feedback_decision(api(f"users/{int(seller)}/feedback/summary"))
+            cache[seller] = feedback_label(api(f"users/{int(seller)}/feedback/summary"))
         except (RuntimeError, ValueError, TypeError):
-            cache[seller] = feedback_decision(None)
+            cache[seller] = feedback_label(None)
     return cache[seller]
 
 def notify(item, mode, rate, feedback):
@@ -514,8 +514,7 @@ def main():
             count=0
             for key,item in found.items():
                 if key in seen: continue
-                allowed, feedback = seller_feedback(item,seller_cache)
-                if not allowed: continue
+                feedback = seller_feedback(item,seller_cache)
                 notify(item,mode,rate,feedback)
                 seen[key]=end(item).isoformat()
                 save(state)
