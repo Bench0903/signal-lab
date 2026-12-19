@@ -10,7 +10,7 @@ AUCTION = {"Auction", "AuctionWithBuyItNow"}
 # Reset only the new-listings time window at deployment, not notification IDs.
 VINTAGE_TRACK_FROM = datetime(2026, 12, 18, 14, 14, tzinfo=timezone.utc)
 VINTAGE_OVERLAP = timedelta(minutes=10)  # search-index delay tolerance
-POKEMON = re.compile(r"\bpokemon(?:[- ]?(?:kort(?:en|et)?|kart(?:e|en)|cards?))?\b")
+POKEMON = re.compile(r"\bpokemon(?:[- ]?(?:kort(?:en|et)?|kart(?:e|en)|cards?))?\b|ホケモン")
 VINTAGE_SEARCHES = (("", 293307), ("pokemon", 0), ("pokemonkort", 0), ("pokemonkarte", 0))
 VINTAGE = re.compile(r"\b(?:199[89]|200[0-9]|2010|gold[\s-]*star|shining|crystal|lv\.?\s*x|prime|vintage|dragon\s*frontiers|crystal\s*guardians|holon\s*phantoms|delta\s*species|legend\s*maker|unseen\s*forces|power\s*keepers|hidden\s*legends|fire\s*red\s*leaf\s*green|ruby\s*(?:and|&)\s*sapphire|silver\s*border|team\s*rocket|neo\s*(?:genesis|discovery|revelation|destiny)|ex\s*(?:ruby|sandstorm|dragon|hidden|fire|deoxys|emerald|unseen|delta|legend|power|crystal|holon))\b")
 def normalize(s):
@@ -84,16 +84,11 @@ GIFT_BOX_AMBIGUOUS = re.compile(r"(?<!\d)[12]\s*(?:/|-|\bof\b)\s*0*2(?!\d)")
 GIFT_BOX_CONTEXT = re.compile(r"\b(?:gift\s*box|2005|lucario)\b")
 LUGIA_NUMBERS = (number_pattern("149/147"), number_pattern("090/087"))
 
-def targeted_vintage(title):
-    """Match original grails even when sellers omit Gold Star, holo or vintage."""
+def original_gold_star(title):
+    """Gold Star exceptions must be independent of the Pokémon whitelist."""
     s = normalize(title)
     if MODERN_REPRINT.search(s):
         return False
-    if LUGIA_NAME.search(s):
-        if not re.search(r"\b(?:non[ -]?holo|reverse)\b", s):
-            if (re.search(r"\b(?:aquapolis|crystal|wind\s+from\s+the\s+sea)\b", s)
-                    or normalize("海からの風") in s or any(n.search(s) for n in LUGIA_NUMBERS)):
-                return True
     if EXPLICIT_GOLD_STAR.search(s):
         return True
     for name, named_star, variants in GOLD_STAR_RULES:
@@ -112,6 +107,89 @@ def targeted_vintage(title):
             if short.search(s) and set_name.search(s):
                 return True
     return False
+
+def targeted_vintage(title):
+    """Match original grails even when sellers omit Gold Star, holo or vintage."""
+    s = normalize(title)
+    if MODERN_REPRINT.search(s):
+        return False
+    if LUGIA_NAME.search(s):
+        if not re.search(r"\b(?:non[ -]?holo|reverse)\b", s):
+            if (re.search(r"\b(?:aquapolis|crystal|wind\s+from\s+the\s+sea)\b", s)
+                    or normalize("海からの風") in s or any(n.search(s) for n in LUGIA_NUMBERS)):
+                return True
+    return original_gold_star(s)
+
+# Names on the user-approved whitelist. Swedish listings usually use English names.
+# Keep the original German/English names and common Japanese/French spellings.
+PRIORITY_POKEMON = (
+    ("Glurak", "Charizard", "リザードン", "Dracaufeu"),
+    ("Pikachu", "ピカチュウ"),
+    ("Gengar", "ゲンガー", "Ectoplasma"),
+    ("Rayquaza", "レックウザ"),
+    ("Nachtara", "Umbreon", "ブラッキー", "Noctali"),
+    ("Mew", "ミュウ"),
+    ("Mewtu", "Mewtwo", "ミュウツー"),
+    ("Lugia", "ルギア"),
+    ("Dragoran", "Dragonite", "カイリュー", "Dracolosse"),
+    ("Garados", "Gyarados", "ギャラドス", "Léviator"),
+    ("Evoli", "Eevee", "イーブイ", "Évoli"),
+    ("Latias", "ラティアス"),
+    ("Latios", "ラティオス"),
+    ("Mimigma", "Mimikyu", "ミミッキュ", "Mimiqui"),
+    ("Ho-Oh", "Ho Oh", "HoOh", "ホウオウ"),
+    ("Despotar", "Tyranitar", "バンギラス", "Tyranocif"),
+    ("Giratina", "ギラティナ"),
+    ("Celebi", "セレビィ"),
+    ("Enton", "Psyduck", "コダック", "Psykokwak"),
+    ("Karpador", "Magikarp", "コイキング", "Magicarpe"),
+)
+
+# Latin names need word boundaries (no matching an arbitrary substring). A
+# concatenated card word, commonly seen in Swedish/German titles, is allowed.
+def priority_name_pattern(alias):
+    name = normalize(alias)
+    if name.isascii():
+        if name in ("ho-oh", "ho oh", "hooh"):
+            name = r"ho[\s-]*oh"
+        else:
+            name = re.escape(name)
+        return r"\b" + name + r"(?:[- ]?(?:kort(?:en|et)?|kart(?:e|en)|cards?))?\b"
+    return re.escape(name)
+
+PRIORITY_NAME = re.compile("|".join(
+    priority_name_pattern(alias) for species in PRIORITY_POKEMON for alias in species
+))
+
+# Exclude packaging, sealed-product types and accessories in BOTH modes.
+PRODUCT_NOISE = re.compile(
+    r"\b(?:boosters?(?:[\s-]*(?:box(?:es|en|ar)?|packs?|packung(?:en)?|paket(?:en|et)?|bundles?|displays?|cases?|lada(?:n|or)?))?"
+    r"|display(?:s|box(?:es)?|lada(?:n|or)?)?|(?:elite|top)[\s-]*trainer(?:[\s-]*box(?:es|en|ar)?)?"
+    r"|trainer[\s-]*box(?:es|en|ar)?|etbs?|ttbs?|upc|ultra[\s-]*premium[\s-]*collection"
+    r"|premium[\s-]*collection|collection[\s-]*box(?:es|en|ar)?|box(?:es|en|ar)?"
+    r"|bundles?|tins?(?:[\s-]*box(?:es|en|ar)?)?|stal[\s-]*box(?:en|ar)?|plat[\s-]*burk(?:en|ar)?"
+    r"|blisters?(?:[\s-]*packs?)?|(?:theme|battle|starter|structure)[\s-]*decks?|build[\s-]*(?:and|&)[\s-]*battle|battle[\s-]*academy|trainer[\s-]*toolkit"
+    r"|(?:sealed|display)[\s-]*case(?:s)?|(?:sleeved|jumbo|fun|triple|mystery)[\s-]*packs?"
+    r"|binder(?:s)?|album(?:s)?|parm(?:en|ar)?|play[\s-]*mats?|sleeves?|figur(?:er|en|es|ine|ines)?|plush(?:ies)?"
+    r"|game[\s-]*boy|gba|nintendo)\b"
+    r"|" + "|".join(re.escape(normalize(x)) for x in ("ボックス", "ブースターパック", "トレーナーボックス"))
+)
+SEALED_HINT = re.compile(r"\b(?:sealed|unopened|factory[\s-]*sealed|versiegelt|ungeoffnet|ooppnad(?:e|t)?|obruten|inplastad|ovp)\b|" + re.escape(normalize("未開封")))
+GIFT_BOX_PHRASE = re.compile(r"\bgift[\s-]*box\b")
+BOX_TOPPER_PHRASE = re.compile(r"\bbox[\s-]*topper\b")
+GIFT_BOX_CARD_NUMBER = (number_pattern("001/002"), number_pattern("002/002"))
+GIFT_BOX_CARD_PROOF = re.compile(r"\b(?:psa|bgs|cgc|holo|card|karte|kort|graded)\b")
+
+def product_noise(title, is_gold_star=False):
+    # A card can legitimately name its original release (JP 2005 Gift Box).
+    # Do not bypass the exclusion for an unopened whole box.
+    s = BOX_TOPPER_PHRASE.sub("card", title)
+    if (is_gold_star and GIFT_BOX_PHRASE.search(s) and not SEALED_HINT.search(s)
+            and (name_pattern("Pikachu", "ピカチュウ").search(s) or name_pattern("Mewtwo", "ミュウツー").search(s)
+                 or re.search(r"\bmewtu\b", s))
+            and (any(n.search(s) for n in GIFT_BOX_CARD_NUMBER) or GIFT_BOX_CARD_PROOF.search(s))):
+        s = GIFT_BOX_PHRASE.sub("gift card release", s)
+    return bool(PRODUCT_NOISE.search(s))
 
 EXCLUDED_VINTAGE_SETS = re.compile(r"\b(?:base[\s-]*set|basis[\s-]*set|grund[\s-]*set|bas[\s-]*set|jungle|dschungel|fossil)\b")
 EXPEDITION_BASE_SET = re.compile(r"\bexpedition[\s-]+base[\s-]*set\b")
@@ -196,12 +274,14 @@ def vintage_cutoff(state):
 def eligible(item, mode, rate, now, pokemon_category=False):
     title=normalize(item.get("shortDescription") or "")
     if item.get("isEnded") or end(item)<=now: return False
+    if not pokemon_category and not POKEMON.search(title): return False
+    if re.search(r"\b(?:proxy|fake|replika|digital|online code)\b",title): return False
+    is_gold_star = original_gold_star(title)
+    # Product exclusions always win, even when a wanted Pokémon is printed on the box.
+    if product_noise(title, is_gold_star): return False
+    if not is_gold_star and not PRIORITY_NAME.search(title): return False
     if mode=="vintage":
-        if not pokemon_category and not POKEMON.search(title): return False
-    elif not re.search(r"\b(?:pokemon|pok[eé]monkort|pokemonkort)\b",title): return False
-    if re.search(r"\b(?:proxy|fake|replika|digital|online code|booster box|playmat|figur|plush)\b",title): return False
-    if mode=="vintage":
-        if re.search(r"\b(?:game\s*boy|gba|nintendo|booster|bundle|tin|stalbox|special\s*box|elite\s*trainer|etb|binder|shining\s*fates|shining\s*legends|destined\s*rivals|journey\s*together)\b", title):
+        if re.search(r"\b(?:shining\s*fates|shining\s*legends|destined\s*rivals|journey\s*together)\b", title):
             return False
         return vintage(title)
     return (item.get("itemType") in AUCTION and (item.get("bidCount") or 0)>=1
