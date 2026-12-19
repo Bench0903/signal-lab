@@ -10,7 +10,7 @@ AUCTION = {"Auction", "AuctionWithBuyItNow"}
 # Reset only the new-listings time window at deployment, not notification IDs.
 VINTAGE_TRACK_FROM = datetime(2026, 12, 18, 14, 14, tzinfo=timezone.utc)
 VINTAGE_OVERLAP = timedelta(minutes=10)  # search-index delay tolerance
-POKEMON = re.compile(r"\bpokemon(?:[- ]?(?:kort(?:en|et)?|kart(?:e|en)|cards?))?\b|ホケモン")
+POKEMON = re.compile(r"\bpokemon(?:[- ]?(?:kort(?:en|et)?|kart(?:e|en)|cards?|kort[\s-]*samling(?:en|ar)?|karten[\s-]*sammlung(?:en)?|album(?:s)?|samling(?:en|ar)?|sammlung(?:en)?|collection(?:s)?))?\b|ホケモン")
 VINTAGE_SEARCHES = (("", 293307), ("pokemon", 0), ("pokemonkort", 0), ("pokemonkarte", 0))
 VINTAGE = re.compile(r"\b(?:199[89]|200[0-9]|2010|gold[\s-]*star|shining|crystal|lv\.?\s*x|prime|vintage|dragon\s*frontiers|crystal\s*guardians|holon\s*phantoms|delta\s*species|legend\s*maker|unseen\s*forces|power\s*keepers|hidden\s*legends|fire\s*red\s*leaf\s*green|ruby\s*(?:and|&)\s*sapphire|silver\s*border|team\s*rocket|neo\s*(?:genesis|discovery|revelation|destiny)|ex\s*(?:ruby|sandstorm|dragon|hidden|fire|deoxys|emerald|unseen|delta|legend|power|crystal|holon))\b")
 def normalize(s):
@@ -182,7 +182,7 @@ BOX_TOPPER_PHRASE = re.compile(r"\bbox[\s-]*topper\b")
 GIFT_BOX_CARD_NUMBER = (number_pattern("001/002"), number_pattern("002/002"))
 GIFT_BOX_CARD_PROOF = re.compile(r"\b(?:psa|bgs|cgc|holo|card|karte|kort|graded)\b")
 
-def product_noise(title, is_gold_star=False):
+def product_noise(title, is_gold_star=False, is_collection=False):
     # A card can legitimately name its original release (JP 2005 Gift Box).
     # Do not bypass the exclusion for an unopened whole box.
     s = BOX_TOPPER_PHRASE.sub("card", title)
@@ -191,10 +191,76 @@ def product_noise(title, is_gold_star=False):
                  or re.search(r"\bmewtu\b", s))
             and (any(n.search(s) for n in GIFT_BOX_CARD_NUMBER) or GIFT_BOX_CARD_PROOF.search(s))):
         s = GIFT_BOX_PHRASE.sub("gift card release", s)
+    if is_collection:
+        # A confirmed vintage lot can be stored in an album or binder, or sold as a card bundle.
+        s = COLLECTION_BINDER_NOISE.sub("card contents", s)
+        s = COLLECTION_BUNDLE.sub("card lot", s)
     return bool(PRODUCT_NOISE.search(s))
 
 EXCLUDED_VINTAGE_SETS = re.compile(r"\b(?:base[\s-]*set|basis[\s-]*set|grund[\s-]*set|bas[\s-]*set|jungle|dschungel|fossil)\b")
 EXPEDITION_BASE_SET = re.compile(r"\bexpedition[\s-]+base[\s-]*set\b")
+
+# Separate exception for vintage card lots. No individual Pokémon needs to be named.
+# Do NOT treat a set named "... Collection" as a card lot.
+SINGLE_CARD_COLLECTION_SET = re.compile(r"\b(?:legendary|classic|southern[\s-]*islands)[\s-]*collection\b")
+COLLECTION_WORDS = re.compile(
+    r"\b(?:pokemon[\s-]*)?(?:(?:kort|karten|card)[\s-]*)?"
+    r"(?:samling(?:en|ar)?|sammlung(?:en)?|sammlungsauflosung|sammlungsverkauf|collection(?:s)?|lot(?:s)?|parti(?:et|er)?|konvolut(?:e)?|bulk|bundle(?:s)?|kortpaket(?:et)?)\b"
+)
+COLLECTION_ALBUM = re.compile(
+    r"\b(?:pokemon[\s-]*)?(?:(?:samlar|sammel|card|karten)[\s-]*)?"
+    r"(?:album(?:s|et)?|binder(?:s)?|ordner(?:n)?|parm(?:en|ar)?)\b"
+)
+CARDS_IN_ALBUM = re.compile(
+    r"\b(?:mit[\s-]+(?:pokemon[\s-]*)?karten|with[\s-]+(?:pokemon[\s-]*)?cards|med[\s-]+(?:pokemon[\s-]*)?kort"
+    r"|inklusive[\s-]+(?:pokemon[\s-]*)?(?:karten|kort)|(?:including|includes)[\s-]+cards|fylld(?:a|t)?|full[\s-]+of[\s-]+cards|gefullt(?:er|e|es)?"
+    r"|(?:pokemon[\s-]*)?kort[\s-]+i[\s-]+(?:parm|album)|karten[\s-]+im[\s-]+(?:album|ordner)|cards[\s-]+in[\s-]+(?:a[\s-]+)?(?:binder|album)|samling(?:en)?[\s-]+i[\s-]+(?:parm|album)|sammlung[\s-]+im[\s-]+(?:ordner|album)|collection[\s-]+in[\s-]+(?:a[\s-]+)?(?:binder|album))\b"
+)
+COUNTED_CARDS = re.compile(r"\b(?:[2-9]|[1-9][0-9]{1,4})\s*(?:(?:gamla|aldre|old|vintage|alte|altere)\s+)?(?:kort|karten|cards|cartes|st(?:ycken)?)\b")
+CHILDHOOD = re.compile(r"\b(?:kindheit|barndom(?:en|sminnen)?|childhood|enfance|fran[\s-]+nar[\s-]+jag[\s-]+var[\s-]+liten)\b")
+OLD_CARD_WORDS = re.compile(r"\b(?:pokemon[\s-]*)?(?:kort(?:en|et)?|karten|cards|cartes)\b")
+EMPTY_COLLECTION = re.compile(
+    r"\b(?:leer(?:e|er|es|en)?|empt(?:y|ied)|tom(?:ma|t)?|utan[\s-]+kort|ohne[\s-]+karten|no[\s-]+cards|without[\s-]+cards"
+    r"|(?:only|bare)[\s-]+(?:an?[\s-]+)?(?:album|binder|parm)|(?:album|binder|parm)[\s-]+only)\b"
+)
+COLLECTION_AGE = re.compile(
+    r"\b(?:vintage|retro|wotc|old(?:er)?|gammal|gamla|aldre|alt(?:e|er|es|en)?|alter(?:e|er|es|en)?"
+    r"|antique|ancien(?:ne|nes|s)?|90[\s-]*(?:tal(?:et)?|s|er)|00[\s-]*(?:tal(?:et)?|s|er)|nineties|zweitausender)\b"
+)
+COLLECTION_YEARS = re.compile(r"\b(?:199[6-9]|200[0-9]|2010)\b")
+MODERN_COLLECTION_YEAR = re.compile(r"\b(?:201[1-9]|202[0-9])\b")
+COLLECTION_SETS = re.compile(
+    r"\b(?:ex[\s-]*(?:era|zeit|ruby|sandstorm|dragon|hidden|fire|deoxys|emerald|unseen|delta|legend|power|crystal|holon)"
+    r"|silver[\s-]*border|neo(?:[\s-]*(?:genesis|discovery|revelation|destiny))?|team[\s-]*rocket(?:[\s-]*returns)?"
+    r"|e[\s-]*series|expedition|aquapolis|skyridge|dragon[\s-]*frontiers|crystal[\s-]*guardians|holon[\s-]*phantoms|delta[\s-]*species"
+    r"|legend[\s-]*maker|unseen[\s-]*forces|power[\s-]*keepers|hidden[\s-]*legends|heart[\s-]*gold|soul[\s-]*silver|lv\.?[\s-]*x|prime)\b"
+)
+MIXED_COLLECTION = re.compile(r"\b(?:mixed|gemischt(?:e|er|es|en)?|blandad(?:e|t)?|blandat|diverse|verschiedene|various|olika)\b")
+MODERN_COLLECTION = re.compile(r"\b(?:modern(?:e|a|er|es|en)?|nyare|scarlet[\s-]*(?:and|&)?[\s-]*violet|shining[\s-]*fates|destined[\s-]*rivals|journey[\s-]*together|celebrations)\b")
+COLLECTION_BINDER_NOISE = re.compile(r"\b(?:binder(?:s)?|album(?:s|et)?|parm(?:en|ar)?|ordner(?:n)?)\b")
+COLLECTION_BUNDLE = re.compile(r"\bbundles?\b")
+
+def collection_intent(title):
+    s = SINGLE_CARD_COLLECTION_SET.sub("set", normalize(title))
+    return bool(COLLECTION_WORDS.search(s) or COLLECTION_ALBUM.search(s)
+                or COUNTED_CARDS.search(s) or (CHILDHOOD.search(s) and OLD_CARD_WORDS.search(s)))
+
+def vintage_collection(title):
+    s = normalize(title)
+    if not collection_intent(s) or EMPTY_COLLECTION.search(s) or SEALED_HINT.search(s):
+        return False
+    # A binder/album itself is not a collection; look for actual cards in it.
+    if COLLECTION_ALBUM.search(s) and not (CARDS_IN_ALBUM.search(s) or COUNTED_CARDS.search(s)):
+        return False
+    strong = bool(COLLECTION_YEARS.search(s) or COLLECTION_SETS.search(s) or original_gold_star(s))
+    if (MODERN_COLLECTION.search(s) or MODERN_COLLECTION_YEAR.search(s)) and not strong and not CHILDHOOD.search(s):
+        return False
+    # Preserve the previous Base/Jungle/Fossil exclusion for explicitly
+    # limited collections of those sets, but allow genuinely mixed vintage lots.
+    if EXCLUDED_VINTAGE_SETS.search(EXPEDITION_BASE_SET.sub("expedition", s)):
+        if not (COLLECTION_SETS.search(s) or MIXED_COLLECTION.search(s) or original_gold_star(s)):
+            return False
+    return bool(strong or COLLECTION_AGE.search(s) or CHILDHOOD.search(s))
 
 def vintage(title):
     s = normalize(title)
@@ -279,10 +345,13 @@ def eligible(item, mode, rate, now, pokemon_category=False):
     if not pokemon_category and not POKEMON.search(title): return False
     if re.search(r"\b(?:proxy|fake|replika|digital|online code)\b",title): return False
     is_gold_star = original_gold_star(title)
+    is_collection = vintage_collection(title)
     # Product exclusions always win, even when a wanted Pokémon is printed on the box.
-    if product_noise(title, is_gold_star): return False
-    if not is_gold_star and not PRIORITY_NAME.search(title): return False
+    if product_noise(title, is_gold_star, is_collection): return False
+    if collection_intent(title) and not is_collection and not is_gold_star: return False
+    if not is_collection and not is_gold_star and not PRIORITY_NAME.search(title): return False
     if mode=="vintage":
+        if is_collection: return True
         if re.search(r"\b(?:shining\s*fates|shining\s*legends|destined\s*rivals|journey\s*together)\b", title):
             return False
         return vintage(title)
@@ -384,11 +453,15 @@ def notify(item, mode, rate, feedback):
     label = f"**{price/rate:,.2f} €**\n{price:,} SEK".replace(",", " ") if price is not None else "Unbekannt"
     stamp = int(end(item).timestamp())
     url = item.get("itemLink") or item.get("itemUrl") or f"https://www.tradera.com/item/{item['categoryId']}/{item['id']}"
+    collection = vintage_collection(item.get("shortDescription") or "")
+    author = "TRADERA  /  VINTAGE WATCH" if mode=="vintage" else "TRADERA  /  AUCTION WATCH"
+    if collection:
+        author = "📚 TRADERA  /  VINTAGE COLLECTION" + ("  /  AUCTION" if mode=="auctions" else "")
     embed = {
-        "author": {"name": "TRADERA  /  VINTAGE WATCH" if mode=="vintage" else "TRADERA  /  AUCTION WATCH"},
+        "author": {"name": author},
         "title": (item.get("shortDescription") or "Pokemon")[:256],
         "url": url,
-        "color": 0xC69B55 if mode=="vintage" else 0x348C82,
+        "color": 0x7C64B8 if collection else (0xC69B55 if mode=="vintage" else 0x348C82),
         "fields": [
             {"name": "💰 Aktuelles Gebot" if auction else "💰 Sofortkauf", "value": label, "inline": True},
             {"name": "🔨 Gebote" if auction else "🏷️ Angebotsart", "value": str(item.get("bidCount", item.get("totalBids", "Unbekannt"))) if auction else "Festpreis", "inline": True},
