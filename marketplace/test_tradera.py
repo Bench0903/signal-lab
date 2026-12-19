@@ -178,8 +178,8 @@ class SharedNoiseFilterTests(unittest.TestCase):
             with self.subTest(title=title, mode=mode):
                 self.assertEqual(eligible(listing(shortDescription=title), mode, 11.5, NOW), allowed)
 
-    def test_all_20_whitelisted_species_aliases(self):
-        self.assertEqual(len(PRIORITY_POKEMON), 20)
+    def test_all_22_whitelisted_species_aliases(self):
+        self.assertEqual(len(PRIORITY_POKEMON), 22)
         for aliases in PRIORITY_POKEMON:
             for alias in aliases:
                 self.assert_both(f"Pokemon {alias} Vintage 2005 Holo", True)
