@@ -104,14 +104,17 @@ def search(access_token, config, now):
 
 def search_vintage(access_token, config, now, since=None):
     vintage = config['vintage']
-    since = since or now - dt.timedelta(hours=24)
+    since = since or now - dt.timedelta(minutes=vintage['initial_lookback_minutes'])
+    date_filter = f'itemStartDate:[{utc_string(since)}..{utc_string(now)}]'
     headers = {'Authorization': f'Bearer {access_token}', 'X-EBAY-C-MARKETPLACE-ID': config['marketplace'], 'Accept': 'application/json'}
     unique = {}
+    complete = True
     for term in vintage['searches']:
-        for page in range(int(vintage['max_pages_per_search'])):
-            params = {'q': term, 'filter': 'buyingOptions:{FIXED_PRICE|AUCTION}', 'sort': 'newlyListed', 'limit': '200', 'offset': str(page * 200)}
+        for page in range(50):  # Browse API allows up to 10,000 results per query.
+            params = {'q': term, 'filter': 'buyingOptions:{FIXED_PRICE|AUCTION},' + date_filter, 'sort': 'newlyListed', 'limit': '200', 'offset': str(page * 200)}
             url = 'https://api.ebay.com/buy/browse/v1/item_summary/search?' + urllib.parse.urlencode(params)
-            items = request_json(url, headers=headers).get('itemSummaries', [])
+            response = request_json(url, headers=headers)
+            items = response.get('itemSummaries', [])
             for item in items:
                 if not item.get('itemId') or not item.get('itemWebUrl'):
                     continue
@@ -131,15 +134,12 @@ def search_vintage(access_token, config, now, since=None):
             print(f'Vintage query {term}: page {page + 1}, {len(items)} results')
             if len(items) < 200:
                 break
-            # newlyListed is ordered by original listing date. Stop only
-            # when the entire page is older than the overlap window.
-            dates = [i.get('itemOriginDate') or i.get('itemCreationDate') for i in items]
-            if all(dates) and all(parse_date(d) < since for d in dates):
-                break
-            if page + 1 == int(vintage['max_pages_per_search']):
-                print(f'WARNING: Vintage page cap reached for {term}')
-    return list(unique.values())
-
+            # The API restricts the result set to the catch-up interval; do not
+            # stop early just because a page has already-notified IDs.
+            if page == 49:
+                complete = False
+                print(f'WARNING: eBay result limit reached for {term}; catch-up cursor will not advance')
+    return list(unique.values()), complete
 
 def load_state(path):
     if not path.exists():
@@ -206,8 +206,9 @@ def discord(item, url, vintage=False):
 
 def run_vintage(access_token, config, now, state, path, dry_run=False):
     last = state.get('vintage_last_success')
-    since = max(now - dt.timedelta(hours=24), parse_date(last) - dt.timedelta(minutes=30)) if last else now - dt.timedelta(hours=24)
-    items = search_vintage(access_token, config, now, since)
+    since = parse_date(last) - dt.timedelta(minutes=30) if last else now - dt.timedelta(minutes=config['vintage']['initial_lookback_minutes'])
+    print(f'Vintage scan window: {utc_string(since)} -> {utc_string(now)}')
+    items, complete = search_vintage(access_token, config, now, since)
     print(f'Vintage matching listings: {len(items)}')
     if dry_run:
         for item in items[:15]:
@@ -217,19 +218,20 @@ def run_vintage(access_token, config, now, state, path, dry_run=False):
     if not webhook:
         raise RuntimeError('DISCORD_WEBHOOK_VINTAGE missing')
     seen = state.setdefault('vintage_seen', {})
-    first = 'vintage_initialized' not in state
-    cutoff = now - dt.timedelta(minutes=config['vintage']['initial_lookback_minutes'])
     for item in sorted(items, key=lambda i: i.get('itemCreationDate') or i.get('itemOriginDate') or ''):
         key = item['itemId']
         if key in seen:
             continue
         created = item.get('itemCreationDate') or item.get('itemOriginDate')
-        if not created or parse_date(created) < (cutoff if first else now - dt.timedelta(hours=24)):
-            seen[key] = utc_string(now)
+        # The API start-date filter is authoritative. If a date is present,
+        # also enforce the interval locally to prevent historical alerts.
+        if created and not since <= parse_date(created) <= now:
             continue
         discord(item, webhook, vintage=True)
         seen[key] = utc_string(now)
         save_state(path, state)
+    if not complete:
+        raise RuntimeError('Vintage catch-up incomplete; saved delivered IDs but retained last successful scan')
     state['vintage_initialized'] = True
     state['vintage_last_success'] = utc_string(now)
     save_state(path, state)
