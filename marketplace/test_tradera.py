@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
-from tradera import corocoro_mew, COROCORO_SEARCH_TERMS, eligible, search, vintage, scan_vintage, vintage_cutoff, VINTAGE_TRACK_FROM, targeted_vintage, GOLD_STAR_CARDS, original_gold_star, PRIORITY_POKEMON, vintage_collection, notify, feedback_label, seller_feedback, main
+from tradera import original_poncho_pikachu, PONCHO_SEARCH_TERMS, PONCHO_PIKACHU_CARDS, corocoro_mew, COROCORO_SEARCH_TERMS, eligible, search, vintage, scan_vintage, vintage_cutoff, VINTAGE_TRACK_FROM, targeted_vintage, GOLD_STAR_CARDS, original_gold_star, PRIORITY_POKEMON, vintage_collection, notify, feedback_label, seller_feedback, main
 
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
 def listing(**kwargs):
@@ -362,6 +362,80 @@ class CorocoroMewTests(unittest.TestCase):
         unrelated=listing(id=33,shortDescription="Pokemon Shining Mew 2017 40/73",endDate=(now+timedelta(hours=1)).isoformat())
         def search(query,*args):
             return [wanted,unrelated] if query in COROCORO_SEARCH_TERMS else []
+        with patch.dict("os.environ",{"TRADERA_APP_ID":"test","TRADERA_APP_KEY":"test","DISCORD_WEBHOOK_TRADERA_VINTAGE":"test","DISCORD_WEBHOOK_TRADERA_AUCTIONS":"test"}), \
+                patch("tradera.STATE") as state, patch("tradera.fx",return_value=11.5), \
+                patch("tradera.search",side_effect=search), patch("tradera.scan_vintage"), \
+                patch("tradera.seller_feedback",return_value="ok"), patch("tradera.save"), \
+                patch("tradera.notify") as send:
+            state.exists.return_value=False
+            main()
+        send.assert_called_once_with(wanted,"auctions",11.5,"ok")
+
+
+class PonchoPikachuTests(unittest.TestCase):
+    def test_all_13_original_prints_and_number_variants(self):
+        expected={"098/XY-P","150/XY-P","151/XY-P","203/XY-P","204/XY-P",
+                  "207/XY-P","208/XY-P","230/XY-P","231/XY-P","274/XY-P",
+                  "275/XY-P","037/SM-P","038/SM-P"}
+        self.assertEqual({row[0] for row in PONCHO_PIKACHU_CARDS},expected)
+        for number in expected:
+            for title in (number, f"Pikachu {number} PSA 10",
+                          f"ピカチュウ {number}",
+                          f"Pikachu {number.replace('/', ' ').replace('-', '')}"):
+                with self.subTest(title=title):
+                    self.assertTrue(original_poncho_pikachu(title))
+                    self.assertTrue(targeted_vintage(title))
+                    self.assertTrue(eligible(listing(shortDescription=title),"vintage",11.5,NOW))
+                    self.assertTrue(eligible(listing(shortDescription=title),"auctions",11.5,NOW))
+
+    def test_aliases_and_exclusions(self):
+        for title in ("Poncho Pikachu Charizard X PSA 10","Pikachu poncho Shiny Rayquaza",
+                      "Pretend Magikarp Pikachu","Pretend Gyarados Pikachu","Mega Tokyo's Pikachu","PonchoPikachu",
+                      "ポンチョを着たピカチュウ","コイキングごっこピカチュウ","Pikachu Vulpix Poncho"):
+            self.assertTrue(original_poncho_pikachu(title),title)
+        for title in ("Pikachu 206/XY-P","Pikachu Poncho 206/XY-P","Pikachu 099/XY-P","Pikachu 037/XY-P",
+                      "Mario Pikachu 293/XY-P","Pikachu 207/198","Pikachu 2070/XY-P",
+                      "Poncho Pikachu reprint","Poncho Pikachu custom fan art",
+                      "Pokemon Pikachu Poncho replica","Pokemon Pikachu 207/XY-P replica","Pikachu Poncho Hoodie",
+                      "Pokemon Pikachu Poncho 207/XY-P proxy",
+                      "Pikachu Poncho 207/XY-P SV-P","Pokemon Pikachu 2025"):
+            self.assertFalse(original_poncho_pikachu(title),title)
+        for mode in ("vintage","auctions"):
+            for title in ("Pikachu Poncho Booster Box 207/XY-P","Pokemon Pikachu Poncho replica",
+                          "Pikachu Poncho Hoodie","Pikachu 207/XY-P proxy"):
+                self.assertFalse(eligible(listing(shortDescription=title),mode,11.5,NOW),title)
+        self.assertFalse(eligible(listing(shortDescription="Pikachu 207/XY-P",bidCount=0),"auctions",11.5,NOW))
+        self.assertFalse(eligible(listing(shortDescription="Pikachu 207/XY-P",maxBid=100),"auctions",11.5,NOW))
+
+    def test_targeted_scan_finds_new_listing_once_and_keeps_cutoff(self):
+        now=VINTAGE_TRACK_FROM+timedelta(days=3)
+        state={"vintage_last_success":(now-timedelta(minutes=15)).isoformat()}
+        def item(key, title, started):
+            return listing(id=key,shortDescription=title,startDate=started.isoformat(),
+                           endDate=(now+timedelta(days=1)).isoformat())
+        wanted=item(31,"207/XY-P",now-timedelta(minutes=2))
+        old=item(32,"Pikachu 098/XY-P",now-timedelta(days=1))
+        other=item(33,"Pokemon Rayquaza 2015 Holo",now-timedelta(minutes=3))
+        queries=[]
+        def api(path,data=None):
+            self.assertEqual(path,"search/advanced")
+            query=data["searchWords"]
+            queries.append(query)
+            items=[wanted,other,old] if query in PONCHO_SEARCH_TERMS else []
+            return {"items":items,"totalNumberOfPages":1,"errors":[]}
+        with patch("tradera.api",side_effect=api), patch("tradera.save"), \
+                patch("tradera.seller_feedback",return_value="ok"), patch("tradera.notify") as notify:
+            scan_vintage(state,11.5,now,{})
+            self.assertEqual([x.args[0]["id"] for x in notify.call_args_list],[31])
+            self.assertTrue(set(PONCHO_SEARCH_TERMS).issubset(queries))
+            self.assertEqual(state["vintage_last_success"],now.isoformat())
+
+    def test_auction_target_search_finds_card_once(self):
+        now=datetime.now(timezone.utc)
+        wanted=listing(id=31,shortDescription="Pretend Magikarp Pikachu",endDate=(now+timedelta(hours=1)).isoformat())
+        other=listing(id=33,shortDescription="Pokemon Rayquaza 2015 Holo",endDate=(now+timedelta(hours=1)).isoformat())
+        def search(query,*args):
+            return [wanted,other] if query in PONCHO_SEARCH_TERMS else []
         with patch.dict("os.environ",{"TRADERA_APP_ID":"test","TRADERA_APP_KEY":"test","DISCORD_WEBHOOK_TRADERA_VINTAGE":"test","DISCORD_WEBHOOK_TRADERA_AUCTIONS":"test"}), \
                 patch("tradera.STATE") as state, patch("tradera.fx",return_value=11.5), \
                 patch("tradera.search",side_effect=search), patch("tradera.scan_vintage"), \
