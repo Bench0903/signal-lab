@@ -1,8 +1,8 @@
 """Exact favorite-card watchlist for the 17 requested vintage sets.
 
-Numbers and actual foil variants are versioned in favorite_cards.json.
+Numbers and actual print variants are versioned in favorite_cards.json.
 The classifier is tri-state: True = wanted, False = known but unwanted or
-ambiguous nonfoil, None = outside the watchlist (keep other monitor rules).
+inconsistent with an authentic print, None = outside the watchlist (keep other monitor rules).
 """
 import json
 import re
@@ -136,20 +136,22 @@ def title_kind(t):
         return "box_topper"
     return None
 
-def accepted_foil(cards,t):
+def accepted_variant(cards,t):
     if not cards:
         return False
     if LANG_OTHER.search(t) and not (LANG_JA.search(t) or LANG_EN.search(t)):
         return False
-    if FAKE_MODERN.search(t) or NON_HOLO.search(t):
+    if FAKE_MODERN.search(t):
         return False
+    if NON_HOLO.search(t):
+        return any("plain" in c["finish"] for c in cards)
     if REVERSE.search(t):
         return any("reverse" in c["finish"] for c in cards)
     if HOLO.search(t):
         return any("holo" in c["finish"] or "reverse" in c["finish"] for c in cards)
-    # Without a foil cue every plausible identity must have no plain version.
-    # This avoids every ordinary common/rare card which also has a reverse.
-    return all(c["finish"] and "plain" not in c["finish"] for c in cards)
+    # A favorite from a target set is wanted regardless of its finish.
+    # A seller is not required to mention holo, reverse or non-holo.
+    return True
 
 @lru_cache(maxsize=16384)
 def favorite_set_decision(title):
@@ -190,7 +192,7 @@ def favorite_set_decision(title):
         matches=[(c,n) for c,n in pool if n[0]=="full" and n[1] in fractions]
         if matches:
             matches=choose_kind(matches)
-            return accepted_foil([c for c,_ in matches],t)
+            return accepted_variant([c for c,_ in matches],t)
         # A known target set with a mismatched number is not rescued by the old
         # broad vintage filter, even if its title happens to contain "holo".
         return False if scoped and named else None
@@ -202,7 +204,7 @@ def favorite_set_decision(title):
         if dex:
             matches=[(c,n) for c,n in pool if n[0]=="dex" and n[1] in dex]
             if matches:
-                return accepted_foil([c for c,_ in choose_kind(matches)],t)
+                return accepted_variant([c for c,_ in choose_kind(matches)],t)
         # Remove set aliases before looking for bare set numbers; e.g. Neo 4
         # and a PSA grade must never be treated as the printed card number.
         remaining=without_fractions
@@ -216,12 +218,12 @@ def favorite_set_decision(title):
                      (n[0]=="full" and n[1][0] in short) or
                      (n[0]=="short" and n[1] in short) or (n[0]=="dex" and n[1] in short)]
             if matches:
-                return accepted_foil([c for c,_ in choose_kind(matches)],t)
+                return accepted_variant([c for c,_ in choose_kind(matches)],t)
             if marked or (bare and named):
                 return False
         if not named:
             return None
-        return accepted_foil([c for c,_ in choose_kind(pool)],t)
+        return accepted_variant([c for c,_ in choose_kind(pool)],t)
     if named and marked:
         # H-series card IDs are safe with the Pokémon name even without a set.
         holo_ids={n for n in marked if n.startswith("h")}
@@ -229,12 +231,12 @@ def favorite_set_decision(title):
             matches=[(c,n) for c,n in matching(rows)
                      if n[0]=="full" and n[1][0] in holo_ids]
             if matches:
-                return accepted_foil([c for c,_ in choose_kind(matches)],t)
+                return accepted_variant([c for c,_ in choose_kind(matches)],t)
     if named and kind in ("shining","crystal"):
         # The named historic special cards are themselves distinctive.
         matches=[(c,n) for c,n in matching(rows) if c["kind"]==kind]
         if matches:
-            return accepted_foil([c for c,_ in matches],t)
+            return accepted_variant([c for c,_ in matches],t)
     return None
 
 def favorite_release_reference(title):

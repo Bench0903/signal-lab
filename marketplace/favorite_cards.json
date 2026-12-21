@@ -1,5 +1,5 @@
 {
-  "source": "CardCorpus dataset snapshot 2026-12-20 (https://github.com/cardcorpus/pokemon-card-dataset), English checklist cross-check PokemonTCG/pokemon-tcg-data; additional Japanese promos verified against Bulbapedia. Includes nonfoil IDs solely to reject ambiguous listings. Original card identification only; no images or prices.",
+  "source": "CardCorpus dataset snapshot 2026-12-20 (https://github.com/cardcorpus/pokemon-card-dataset), English checklist cross-check PokemonTCG/pokemon-tcg-data; additional Japanese promos verified against Bulbapedia. Includes all original foil and nonfoil variants for the approved favorites. Original card identification only; no images or prices.",
   "sets": [
     {
       "id": "english/aquapolis",
@@ -3174,6 +3174,15 @@
             "holo"
           ],
           "kind": "regular"
+        },
+        {
+          "species": "mew",
+          "name": "Mew",
+          "number": "033/P",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
         }
       ]
     },
@@ -3206,6 +3215,57 @@
             "holo"
           ],
           "kind": "gold"
+        }
+      ]
+    },
+    {
+      "id": "japanese/pcg-promos",
+      "language": "ja",
+      "set": "PCG Promos",
+      "aliases": [
+        "PCG Promos",
+        "PCG-P Promo",
+        "PCG-P Promotional cards"
+      ],
+      "cards": [
+        {
+          "species": "pikachu",
+          "name": "Pikachu δ",
+          "number": "112/PCG-P",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu",
+          "number": "123/PCG-P",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/adv-promos",
+      "language": "ja",
+      "set": "ADV Promos",
+      "aliases": [
+        "ADV Promos",
+        "ADV-P Promo",
+        "ADV-P Promotional cards"
+      ],
+      "cards": [
+        {
+          "species": "charizard",
+          "name": "Charizard",
+          "number": "054/ADV-P",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
         }
       ]
     }

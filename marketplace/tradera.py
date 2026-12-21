@@ -39,7 +39,7 @@ PONCHO_SEARCH_TERMS = ("pikachu poncho", "pikachu pretend", "pikachu mega tokyo"
 VINTAGE_SEARCHES = (("", 293307), ("pokemon", 0), ("pokemonkort", 0), ("pokemonkarte", 0),
                     *((term, 0) for term in (*COROCORO_SEARCH_TERMS, *PONCHO_SEARCH_TERMS, *FAVORITE_SEARCH_TERMS)))
 # The category-wide auction sweep catches number/set-only titles as well.
-# All new group queries use OR, then exact card/foil filtering locally.
+# All new group queries use OR, then exact favorite-card filtering locally.
 AUCTION_SEARCH_TERMS = ("pokemon", "pokemonkort", *COROCORO_SEARCH_TERMS, *PONCHO_SEARCH_TERMS,
                         "", *FAVORITE_SEARCH_TERMS)
 VINTAGE = re.compile(r"\b(?:199[89]|200[0-9]|2010|gold[\s-]*star|shining|crystal|lv\.?\s*x|prime|vintage|dragon\s*frontiers|crystal\s*guardians|holon\s*phantoms|delta\s*species|legend\s*maker|unseen\s*forces|power\s*keepers|hidden\s*legends|fire\s*red\s*leaf\s*green|ruby\s*(?:and|&)\s*sapphire|silver\s*border|team\s*rocket|neo\s*(?:genesis|discovery|revelation|destiny)|ex\s*(?:ruby|sandstorm|dragon|hidden|fire|deoxys|emerald|unseen|delta|legend|power|crystal|holon))\b")

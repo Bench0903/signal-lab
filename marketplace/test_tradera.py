@@ -448,22 +448,24 @@ class PonchoPikachuTests(unittest.TestCase):
 
 
 class FavoriteSetTests(unittest.TestCase):
-    def test_exact_catalog_counts_and_all_foil_ids(self):
+    def test_exact_catalog_counts_and_all_print_ids(self):
         self.assertEqual(len([s for s in FAVORITE_SETS if s["language"]=="en"]),17)
         counts={"en":0,"ja":0}
         for s in FAVORITE_SETS:
             language="Japanese" if s["language"]=="ja" else "English"
             for c in s["cards"]:
-                foil=set(c["finish"])-{"plain"}
-                if not foil: continue
                 counts[s["language"]]+=1
-                hint="Reverse Holo" if "reverse" in foil else "Holo"
-                title=f'{c["name"]} {s["set"]} {c["number"]} {language} {hint}'
-                with self.subTest(title=title):
-                    self.assertIs(favorite_set_decision(title),True)
-                    self.assertTrue(eligible(listing(shortDescription=title),"vintage",11.5,NOW))
-                    self.assertTrue(eligible(listing(shortDescription=title),"auctions",11.5,NOW))
-        self.assertEqual(counts,{"en":135,"ja":81})
+                hints=[""]
+                if "plain" in c["finish"]: hints.append("Non Holo")
+                if "holo" in c["finish"]: hints.append("Holo")
+                if "reverse" in c["finish"]: hints.append("Reverse Holo")
+                for hint in hints:
+                    title=f'{c["name"]} {s["set"]} {c["number"]} {language} {hint}'
+                    with self.subTest(title=title):
+                        self.assertIs(favorite_set_decision(title),True)
+                        self.assertTrue(eligible(listing(shortDescription=title),"vintage",11.5,NOW))
+                        self.assertTrue(eligible(listing(shortDescription=title),"auctions",11.5,NOW))
+        self.assertEqual(counts,{"en":140,"ja":128})
 
     def test_number_only_and_aliases(self):
         positives=("Gengar H9/H32 Skyridge","Gengar H9/32","Skyridge H9/H32",
@@ -483,18 +485,30 @@ class FavoriteSetTests(unittest.TestCase):
                 self.assertTrue(eligible(listing(shortDescription=title),"vintage",11.5,NOW))
         self.assertIsNone(favorite_set_decision("Pikachu 1/2"))
 
-    def test_no_ordinary_non_holos_or_wrong_language_or_fakes(self):
-        negatives=("Pokemon Gengar 10/144 Skyridge","Pokemon Pikachu 86/110 Legendary Collection",
+    def test_favorite_non_holos_without_foil_keyword(self):
+        positives=("Pokemon Gengar 10/144 Skyridge",
+                   "Pokemon Pikachu 86/110 Legendary Collection",
                    "Pokemon Eevee 75/147 Aquapolis", "Pokemon Mew 55/165 Expedition non holo",
                    "Pokemon Dark Dragonite 15/109 Team Rocket Returns",
-                   "Pokemon Pikachu 70/111 Neo Genesis Holo", "Pokemon Lugia 20/64 Neo Revelation",
+                   "Pokemon Pikachu 70/111 Neo Genesis", "Pokemon Lugia 20/64 Neo Revelation",
                    "Pokemon Charizard 008/108 World Champions Pack Japanese",
-                   "Pokemon Japanese Pikachu 023/108 WCP", "Pokemon Charizard 146/144 Skyridge German",
-                   "Pokemon Skyridge Gengar 10/144 non-holo",
+                   "Pokemon Japanese Pikachu 023/108 WCP", "Pokemon Skyridge Gengar 10/144 non-holo",
+                   "Pokemon Gengar Skyridge 10/144", "Charizard Expedition", "Pikachu Neo Genesis",
+                   "Pikachu 112/PCG-P", "Pikachu 123/PCG-P", "Charizard 054/ADV-P", "Mew 033/P")
+        for title in positives:
+            for mode in ("vintage","auctions"):
+                with self.subTest(title=title,mode=mode):
+                    self.assertTrue(eligible(listing(shortDescription=title),mode,11.5,NOW))
+
+    def test_no_unwanted_species_wrong_finish_language_or_fakes(self):
+        negatives=("Pokemon Pikachu 70/111 Neo Genesis Holo",
+                   "Pokemon Charizard 146/144 Skyridge German",
+                   "Pokemon Skyridge Gengar H9/H32 non-holo",
+                   "Pokemon Skyridge Arbok 1/144",
                    "Pokemon Skyridge Gengar H9/H32 custom",
                    "Pokemon Skyridge Gengar H9/H32 Booster Box",
                    "Pokemon Charizard ex 012/052 sealed Japanese Charizard Starter Deck",
-                   "Pokemon Gengar Skyridge 10/144")
+                   "Pokemon Pikachu Modern Reprint Neo Genesis")
         for title in negatives:
             for mode in ("vintage","auctions"):
                 with self.subTest(title=title,mode=mode):
@@ -511,7 +525,7 @@ class FavoriteSetTests(unittest.TestCase):
                            endDate=(now+timedelta(days=1)).isoformat())
         wanted=item(31,"Gengar H9/H32 Skyridge",now-timedelta(minutes=2))
         old=item(32,"Lugia 090/087",now-timedelta(days=1))
-        other=item(33,"Pokemon Pikachu 86/110 Legendary Collection",now-timedelta(minutes=3))
+        other=item(33,"Pokemon Arbok Skyridge 1/144",now-timedelta(minutes=3))
         queries=[]
         def api(path,data=None):
             self.assertEqual(path,"search/advanced")
@@ -544,7 +558,7 @@ class FavoriteSetTests(unittest.TestCase):
     def test_auction_target_search_filters_and_deduplicates(self):
         now=datetime.now(timezone.utc)
         wanted=listing(id=31,shortDescription="Skyridge H9/H32",endDate=(now+timedelta(hours=1)).isoformat())
-        other=listing(id=33,shortDescription="Pokemon Pikachu 86/110 Legendary Collection",endDate=(now+timedelta(hours=1)).isoformat())
+        other=listing(id=33,shortDescription="Pokemon Arbok Skyridge 1/144",endDate=(now+timedelta(hours=1)).isoformat())
         def search(query,*args):
             return [wanted,other] if query in FAVORITE_SEARCH_TERMS or not query else []
         with patch.dict("os.environ",{"TRADERA_APP_ID":"test","TRADERA_APP_KEY":"test","DISCORD_WEBHOOK_TRADERA_VINTAGE":"test","DISCORD_WEBHOOK_TRADERA_AUCTIONS":"test"}), \
