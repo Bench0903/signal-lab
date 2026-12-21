@@ -13,9 +13,31 @@ VINTAGE_OVERLAP = timedelta(minutes=10)  # search-index delay tolerance
 POKEMON = re.compile(r"\bpokemon(?:[- ]?(?:kort(?:en|et)?|kart(?:e|en)|cards?|kort[\s-]*samling(?:en|ar)?|karten[\s-]*sammlung(?:en)?|album(?:s)?|samling(?:en|ar)?|sammlung(?:en)?|collection(?:s)?))?\b|ホケモン")
 # Narrow, title-specific searches also find cards listed without "Pokemon".
 COROCORO_SEARCH_TERMS = ("mew corocoro", "mew coro coro", "shining mew", "mew 2001", "ミュウ コロコロ")
+# All nine official Poncho-wearing Pikachu prints, both Pretend promos and
+# the two Mega Tokyo Charizard-poncho prints. Do not include unrelated promos.
+PONCHO_PIKACHU_CARDS = (
+    ("098/XY-P", "Mega Tokyo (Mega Charizard Y)", 2014),
+    ("150/XY-P", "Pretend Magikarp", 2015),
+    ("151/XY-P", "Pretend Gyarados", 2015),
+    ("203/XY-P", "Mega Audino / Lucario / Slowbro", 2015),
+    ("204/XY-P", "Mega Tokyo Creatures Challenge", 2016),
+    ("207/XY-P", "Mega Charizard X", 2016),
+    ("208/XY-P", "Mega Charizard Y", 2016),
+    ("230/XY-P", "Mega Rayquaza", 2016),
+    ("231/XY-P", "Shiny Mega Rayquaza", 2016),
+    ("274/XY-P", "Mega Gallade / Rayquaza / Ampharos / Mawile", 2016),
+    ("275/XY-P", "Mega Lopunny / Diancie / Gardevoir", 2016),
+    ("037/SM-P", "Alolan Vulpix", 2017),
+    ("038/SM-P", "Vulpix", 2017),
+)
+PONCHO_SEARCH_TERMS = ("pikachu poncho", "pikachu pretend", "pikachu mega tokyo",
+                       "pikachu magikarp", "pikachu gyarados", "ピカチュウ ポンチョ", "ponchopikachu",
+                       # Group promo-set searches to avoid 13 separate requests
+                       # per channel; exact individual numbers are checked locally.
+                       "xy-p", "sm-p")
 VINTAGE_SEARCHES = (("", 293307), ("pokemon", 0), ("pokemonkort", 0), ("pokemonkarte", 0),
-                    *((term, 0) for term in COROCORO_SEARCH_TERMS))
-AUCTION_SEARCH_TERMS = ("pokemon", "pokemonkort", *COROCORO_SEARCH_TERMS)
+                    *((term, 0) for term in (*COROCORO_SEARCH_TERMS, *PONCHO_SEARCH_TERMS)))
+AUCTION_SEARCH_TERMS = ("pokemon", "pokemonkort", *COROCORO_SEARCH_TERMS, *PONCHO_SEARCH_TERMS)
 VINTAGE = re.compile(r"\b(?:199[89]|200[0-9]|2010|gold[\s-]*star|shining|crystal|lv\.?\s*x|prime|vintage|dragon\s*frontiers|crystal\s*guardians|holon\s*phantoms|delta\s*species|legend\s*maker|unseen\s*forces|power\s*keepers|hidden\s*legends|fire\s*red\s*leaf\s*green|ruby\s*(?:and|&)\s*sapphire|silver\s*border|team\s*rocket|neo\s*(?:genesis|discovery|revelation|destiny)|ex\s*(?:ruby|sandstorm|dragon|hidden|fire|deoxys|emerald|unseen|delta|legend|power|crystal|holon))\b")
 def normalize(s):
     return "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(c))
@@ -128,12 +150,55 @@ def corocoro_mew(title):
                 or (COROCORO_SHINING.search(s) and (COROCORO_ERA.search(s) or COROCORO_NUMBER.search(s)))
                 or (COROCORO_ERA.search(s) and COROCORO_NUMBER.search(s)))
 
+PONCHO_PIKACHU_NAME = re.compile(r"\bpikachu(?:[- ]?(?:kort(?:en|et)?|karte(?:n)?|cards?))?\b|" + re.escape(normalize("ピカチュウ")))
+PONCHO_WORD = re.compile(r"\bponcho(?:s|wearing)?\b|" + re.escape(normalize("ポンチョ")))
+PONCHO_COMPOUND = re.compile(r"\b(?:ponchopikachu|pikachuponcho)\b")
+PONCHO_OTHER_NUMBER = re.compile(r"(?<![\w/])\d{1,3}\s*(?:/|-)?\s*(?:xy|sm)[\s-]*p(?![\w/])|(?<!\d)\d{1,3}\s*/\s*\d{1,3}(?!\d)")
+PONCHO_TOKYO = re.compile(r"\bmega[\s-]*tokyo\b|" + re.escape(normalize("メガトウキョー")))
+PONCHO_PRETEND = re.compile(r"\bpretend(?:ing)?\b|" + re.escape(normalize("ごっこ")))
+PONCHO_FISH = re.compile(r"\b(?:magikarp|karpador|gyarados|garados)\b|" + "|".join(re.escape(normalize(n)) for n in ("コイキング", "ギャラドス")))
+PONCHO_FISH_CONTEXT = re.compile(r"\b(?:2015|japanese|japan|japanisch|jp|jpn|psa|bgs|cgc|promo|graded)\b")
+PONCHO_NOISE = re.compile(r"\b(?:proxy|fake|replica|replika|repro(?:duction)?|reprint|custom|fan[\s-]*art|orica|unofficial|metal(?:lic)?|gold[\s-]*plated|digital|online[\s-]*code|rain[\s-]*poncho|regnponcho|hoodie|t[\s-]*shirt|jacka|clothing|klader|mjukisdjur|gosedjur|plush|figur(?:er|ine|ines)|sticker(?:s)?|decal(?:s)?)\b")
+PONCHO_MODERN = re.compile(r"\b(?:scarlet[\s-]*(?:and|&)?[\s-]*violet|sv[\s-]*p|s[\s-]*p|swsh|celebrations)\b")
+
+def poncho_number_pattern(number):
+    numerator, prefix = number.lower().split("/")
+    prefix = prefix.replace("-", r"[\s-]*")
+    # Full promo ID, with or without a slash, hyphen, spaces or leading zeros.
+    return re.compile(r"(?<![\w/])0*" + str(int(numerator))
+                      + r"\s*(?:/|-)?\s*" + prefix + r"(?![\w/])")
+
+PONCHO_NUMBERS = tuple(poncho_number_pattern(n) for n, _, _ in PONCHO_PIKACHU_CARDS)
+
+def original_poncho_pikachu(title):
+    """Match exact Japanese promo numbers and established costume names."""
+    s = normalize(title)
+    if MODERN_REPRINT.search(s) or PONCHO_NOISE.search(s) or PONCHO_MODERN.search(s):
+        return False
+    if any(n.search(s) for n in PONCHO_NUMBERS):
+        return True
+    if PONCHO_OTHER_NUMBER.search(s):
+        return False
+    if PONCHO_COMPOUND.search(s):
+        return True
+    if not PONCHO_PIKACHU_NAME.search(s):
+        return False
+    return bool(PONCHO_WORD.search(s) or PONCHO_TOKYO.search(s)
+                or (PONCHO_FISH.search(s) and (PONCHO_PRETEND.search(s) or PONCHO_FISH_CONTEXT.search(s))))
+
+def targeted_query_matches(query, title):
+    if query in COROCORO_SEARCH_TERMS:
+        return corocoro_mew(title)
+    if query in PONCHO_SEARCH_TERMS:
+        return original_poncho_pikachu(title)
+    return True
+
 def targeted_vintage(title):
     """Match original grails even when sellers omit Gold Star, holo or vintage."""
     s = normalize(title)
     if MODERN_REPRINT.search(s):
         return False
-    if corocoro_mew(s):
+    if corocoro_mew(s) or original_poncho_pikachu(s):
         return True
     if LUGIA_NAME.search(s):
         if not re.search(r"\b(?:non[ -]?holo|reverse)\b", s):
@@ -365,14 +430,19 @@ def eligible(item, mode, rate, now, pokemon_category=False):
     title=normalize(item.get("shortDescription") or "")
     if item.get("isEnded") or end(item)<=now: return False
     is_corocoro_mew = corocoro_mew(title)
-    if not pokemon_category and not is_corocoro_mew and not POKEMON.search(title): return False
+    is_poncho = original_poncho_pikachu(title)
+    if not pokemon_category and not is_corocoro_mew and not is_poncho and not POKEMON.search(title): return False
+    # Explicitly reject fake/modern Poncho offers even in general searches.
+    if not is_poncho and (PONCHO_COMPOUND.search(title)
+            or (PONCHO_PIKACHU_NAME.search(title) and PONCHO_WORD.search(title))
+            or any(n.search(title) for n in PONCHO_NUMBERS)): return False
     if re.search(r"\b(?:proxy|fake|replika|digital|online code)\b",title): return False
     is_gold_star = original_gold_star(title)
     is_collection = vintage_collection(title)
     # Product exclusions always win, even when a wanted Pokémon is printed on the box.
     if product_noise(title, is_gold_star, is_collection): return False
-    if collection_intent(title) and not is_collection and not is_gold_star: return False
-    if not is_collection and not is_gold_star and not is_corocoro_mew and not PRIORITY_NAME.search(title): return False
+    if collection_intent(title) and not is_collection and not is_gold_star and not is_poncho: return False
+    if not is_collection and not is_gold_star and not is_corocoro_mew and not is_poncho and not PRIORITY_NAME.search(title): return False
     if mode=="vintage":
         if is_collection: return True
         if re.search(r"\b(?:shining\s*fates|shining\s*legends|destined\s*rivals|journey\s*together)\b", title):
@@ -410,7 +480,7 @@ def scan_vintage(state, rate, now, seller_cache):
                 key = str(item["id"])
                 if key in seen or key in checked:
                     continue
-                if query in COROCORO_SEARCH_TERMS and not corocoro_mew(item.get("shortDescription") or ""):
+                if not targeted_query_matches(query, item.get("shortDescription") or ""):
                     continue
                 if not eligible(item,"vintage",rate,now,pokemon_category=bool(category)):
                     continue
@@ -534,7 +604,7 @@ def main():
             for query in AUCTION_SEARCH_TERMS:
                 for item in search(query,mode,rate,now,previously_scanned):
                     scanned[str(item["id"])]=now.isoformat()
-                    if query in COROCORO_SEARCH_TERMS and not corocoro_mew(item.get("shortDescription") or ""):
+                    if not targeted_query_matches(query, item.get("shortDescription") or ""):
                         continue
                     if eligible(item,mode,rate,now):
                         found[str(item["id"])]=item
