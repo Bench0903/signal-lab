@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
-from tradera import eligible, search, vintage, scan_vintage, vintage_cutoff, VINTAGE_TRACK_FROM, targeted_vintage, GOLD_STAR_CARDS, original_gold_star, PRIORITY_POKEMON, vintage_collection, notify, feedback_label, seller_feedback, main
+from tradera import corocoro_mew, COROCORO_SEARCH_TERMS, eligible, search, vintage, scan_vintage, vintage_cutoff, VINTAGE_TRACK_FROM, targeted_vintage, GOLD_STAR_CARDS, original_gold_star, PRIORITY_POKEMON, vintage_collection, notify, feedback_label, seller_feedback, main
 
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
 def listing(**kwargs):
@@ -305,6 +305,71 @@ class SellerFeedbackDisplayTests(unittest.TestCase):
                     notify(item,mode,11.5,feedback)
                 fields=request.call_args.args[1]["embeds"][0]["fields"]
                 self.assertEqual(next(field["value"] for field in fields if "Verkäufer" in field["name"]),feedback)
+
+
+class CorocoroMewTests(unittest.TestCase):
+    def test_exact_card_and_aliases_without_pokemon_keyword(self):
+        for title in ("2001 Shining Mew CoroCoro Holo #151 Neo 4 Japanese",
+                      "Coro Coro Mew PSA 9", "Mew Coro-Coro Holo",
+                      "Shining Mew #151 Japanese", "Mew 2001 No. 151",
+                      "ひかるミュウ コロコロ"):
+            with self.subTest(title=title):
+                self.assertTrue(corocoro_mew(title))
+                self.assertTrue(targeted_vintage(title))
+                self.assertTrue(eligible(listing(shortDescription=title), "vintage", 11.5, NOW))
+                self.assertTrue(eligible(listing(shortDescription=title), "auctions", 11.5, NOW))
+
+    def test_unrelated_prints_and_noise_remain_excluded_from_target_search(self):
+        for title in ("Shining Mew 2017 40/73", "Shining Legends Mew",
+                      "Mew 151 2023", "Mewtwo CoroCoro", "ミュウツー コロコロ",
+                      "Mew CoroCoro 1996", "Mew CoroCoro Reprint",
+                      "Mew CoroCoro non-holo"):
+            with self.subTest(title=title):
+                self.assertFalse(corocoro_mew(title))
+        for mode in ("vintage", "auctions"):
+            self.assertFalse(eligible(listing(shortDescription="CoroCoro Mew proxy"), mode, 11.5, NOW))
+            self.assertFalse(eligible(listing(shortDescription="CoroCoro Mew booster box"), mode, 11.5, NOW))
+        self.assertFalse(eligible(listing(shortDescription="CoroCoro Mew", bidCount=0), "auctions", 11.5, NOW))
+        self.assertFalse(eligible(listing(shortDescription="CoroCoro Mew", maxBid=100), "auctions", 11.5, NOW))
+
+    def test_targeted_scan_finds_new_listing_once_and_keeps_cutoff(self):
+        now=VINTAGE_TRACK_FROM+timedelta(days=3)
+        last=now-timedelta(minutes=15)
+        state={"vintage_last_success":last.isoformat()}
+        def item(key, title, started):
+            return listing(id=key, shortDescription=title, startDate=started.isoformat(),
+                           endDate=(now+timedelta(days=1)).isoformat())
+        wanted=item(31,"2001 Shining Mew CoroCoro Holo #151 Neo 4 Japanese",now-timedelta(minutes=2))
+        old=item(32,"CoroCoro Mew",now-timedelta(days=1))
+        other=item(33,"Pokemon Shining Mew 2017 40/73",now-timedelta(minutes=3))
+        queries=[]
+        def api(path, data=None):
+            self.assertEqual(path,"search/advanced")
+            query=data["searchWords"]
+            queries.append(query)
+            items=[wanted,other,old] if query in COROCORO_SEARCH_TERMS else []
+            return {"items":items,"totalNumberOfPages":1,"errors":[]}
+        with patch("tradera.api",side_effect=api), patch("tradera.save"), \
+                patch("tradera.seller_feedback",return_value="ok"), patch("tradera.notify") as notify:
+            scan_vintage(state,11.5,now,{})
+            self.assertEqual([x.args[0]["id"] for x in notify.call_args_list],[31])
+            self.assertTrue(set(COROCORO_SEARCH_TERMS).issubset(queries))
+            self.assertEqual(state["vintage_last_success"],now.isoformat())
+
+    def test_auction_target_search_finds_card_once(self):
+        now=datetime.now(timezone.utc)
+        wanted=listing(id=31,shortDescription="CoroCoro Mew",endDate=(now+timedelta(hours=1)).isoformat())
+        unrelated=listing(id=33,shortDescription="Pokemon Shining Mew 2017 40/73",endDate=(now+timedelta(hours=1)).isoformat())
+        def search(query,*args):
+            return [wanted,unrelated] if query in COROCORO_SEARCH_TERMS else []
+        with patch.dict("os.environ",{"TRADERA_APP_ID":"test","TRADERA_APP_KEY":"test","DISCORD_WEBHOOK_TRADERA_VINTAGE":"test","DISCORD_WEBHOOK_TRADERA_AUCTIONS":"test"}), \
+                patch("tradera.STATE") as state, patch("tradera.fx",return_value=11.5), \
+                patch("tradera.search",side_effect=search), patch("tradera.scan_vintage"), \
+                patch("tradera.seller_feedback",return_value="ok"), patch("tradera.save"), \
+                patch("tradera.notify") as send:
+            state.exists.return_value=False
+            main()
+        send.assert_called_once_with(wanted,"auctions",11.5,"ok")
 
 if __name__=="__main__":
     unittest.main()
