@@ -1,4 +1,5 @@
 import unittest
+from favorite_cards import FAVORITE_SETS, FAVORITE_SEARCH_TERMS, favorite_set_decision
 from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
 from tradera import original_poncho_pikachu, PONCHO_SEARCH_TERMS, PONCHO_PIKACHU_CARDS, corocoro_mew, COROCORO_SEARCH_TERMS, eligible, search, vintage, scan_vintage, vintage_cutoff, VINTAGE_TRACK_FROM, targeted_vintage, GOLD_STAR_CARDS, original_gold_star, PRIORITY_POKEMON, vintage_collection, notify, feedback_label, seller_feedback, main
@@ -436,6 +437,116 @@ class PonchoPikachuTests(unittest.TestCase):
         other=listing(id=33,shortDescription="Pokemon Rayquaza 2015 Holo",endDate=(now+timedelta(hours=1)).isoformat())
         def search(query,*args):
             return [wanted,other] if query in PONCHO_SEARCH_TERMS else []
+        with patch.dict("os.environ",{"TRADERA_APP_ID":"test","TRADERA_APP_KEY":"test","DISCORD_WEBHOOK_TRADERA_VINTAGE":"test","DISCORD_WEBHOOK_TRADERA_AUCTIONS":"test"}), \
+                patch("tradera.STATE") as state, patch("tradera.fx",return_value=11.5), \
+                patch("tradera.search",side_effect=search), patch("tradera.scan_vintage"), \
+                patch("tradera.seller_feedback",return_value="ok"), patch("tradera.save"), \
+                patch("tradera.notify") as send:
+            state.exists.return_value=False
+            main()
+        send.assert_called_once_with(wanted,"auctions",11.5,"ok")
+
+
+class FavoriteSetTests(unittest.TestCase):
+    def test_exact_catalog_counts_and_all_foil_ids(self):
+        self.assertEqual(len([s for s in FAVORITE_SETS if s["language"]=="en"]),17)
+        counts={"en":0,"ja":0}
+        for s in FAVORITE_SETS:
+            language="Japanese" if s["language"]=="ja" else "English"
+            for c in s["cards"]:
+                foil=set(c["finish"])-{"plain"}
+                if not foil: continue
+                counts[s["language"]]+=1
+                hint="Reverse Holo" if "reverse" in foil else "Holo"
+                title=f'{c["name"]} {s["set"]} {c["number"]} {language} {hint}'
+                with self.subTest(title=title):
+                    self.assertIs(favorite_set_decision(title),True)
+                    self.assertTrue(eligible(listing(shortDescription=title),"vintage",11.5,NOW))
+                    self.assertTrue(eligible(listing(shortDescription=title),"auctions",11.5,NOW))
+        self.assertEqual(counts,{"en":135,"ja":81})
+
+    def test_number_only_and_aliases(self):
+        positives=("Gengar H9/H32 Skyridge","Gengar H9/32","Skyridge H9/H32",
+                   "Gengar H09 Skyridge","Mew 19/165","Espeon 102/115",
+                   "Rayquaza ex 008/015 Japanese","Japanese Lugia 090/087",
+                   "ルギア 090/087","Charizard 089/088 Japanese",
+                   "Shining Charizard Japanese","Dark Gengar No.094 Japanese Neo 4",
+                   "Mew 55/165 Reverse Holo","Dark Dragonite 15/109 stamped",
+                   "Pikachu 86/110 fireworks","Pikachu 74/112 FRLG Reverse",
+                   "Dragonite Delta Species 3/113","Charizard Box Topper S1 Legendary Collection",
+                   "Celebi ex 006/PLAY","Mew ex 003/015 Mew Lucario Gift Box",
+                   "Charizard ex 012/052 Japanese Charizard Starter Deck",
+                   "Charizard 032/075 Miracle Crystal Japanese","Pikachu Metal Delta Species Legend Maker 93/92")
+        for title in positives:
+            with self.subTest(title=title):
+                self.assertIs(favorite_set_decision(title),True)
+                self.assertTrue(eligible(listing(shortDescription=title),"vintage",11.5,NOW))
+        self.assertIsNone(favorite_set_decision("Pikachu 1/2"))
+
+    def test_no_ordinary_non_holos_or_wrong_language_or_fakes(self):
+        negatives=("Pokemon Gengar 10/144 Skyridge","Pokemon Pikachu 86/110 Legendary Collection",
+                   "Pokemon Eevee 75/147 Aquapolis", "Pokemon Mew 55/165 Expedition non holo",
+                   "Pokemon Dark Dragonite 15/109 Team Rocket Returns",
+                   "Pokemon Pikachu 70/111 Neo Genesis Holo", "Pokemon Lugia 20/64 Neo Revelation",
+                   "Pokemon Charizard 008/108 World Champions Pack Japanese",
+                   "Pokemon Japanese Pikachu 023/108 WCP", "Pokemon Charizard 146/144 Skyridge German",
+                   "Pokemon Skyridge Gengar 10/144 non-holo",
+                   "Pokemon Skyridge Gengar H9/H32 custom",
+                   "Pokemon Skyridge Gengar H9/H32 Booster Box",
+                   "Pokemon Charizard ex 012/052 sealed Japanese Charizard Starter Deck",
+                   "Pokemon Gengar Skyridge 10/144")
+        for title in negatives:
+            for mode in ("vintage","auctions"):
+                with self.subTest(title=title,mode=mode):
+                    self.assertFalse(eligible(listing(shortDescription=title),mode,11.5,NOW))
+        self.assertFalse(eligible(listing(shortDescription="Gengar H9/H32",bidCount=0),"auctions",11.5,NOW))
+        self.assertFalse(eligible(listing(shortDescription="Gengar H9/H32",maxBid=100),"auctions",11.5,NOW))
+        self.assertTrue(eligible(listing(shortDescription="Pokemon vintage Sammlung Skyridge Aquapolis"),"vintage",11.5,NOW))
+
+    def test_targeted_scan_deduplicates_and_preserves_cutoff(self):
+        now=VINTAGE_TRACK_FROM+timedelta(days=3)
+        state={"vintage_last_success":(now-timedelta(minutes=15)).isoformat()}
+        def item(key,title,started):
+            return listing(id=key,shortDescription=title,startDate=started.isoformat(),
+                           endDate=(now+timedelta(days=1)).isoformat())
+        wanted=item(31,"Gengar H9/H32 Skyridge",now-timedelta(minutes=2))
+        old=item(32,"Lugia 090/087",now-timedelta(days=1))
+        other=item(33,"Pokemon Pikachu 86/110 Legendary Collection",now-timedelta(minutes=3))
+        queries=[]
+        def api(path,data=None):
+            self.assertEqual(path,"search/advanced")
+            query=data["searchWords"]
+            queries.append(query)
+            if query in FAVORITE_SEARCH_TERMS:
+                self.assertEqual(data["mode"],"Or")
+                items=[wanted,other,old]
+            else: items=[]
+            return {"items":items,"totalNumberOfPages":1,"errors":[]}
+        with patch("tradera.api",side_effect=api), patch("tradera.save"), \
+                patch("tradera.seller_feedback",return_value="ok"), patch("tradera.notify") as notify:
+            scan_vintage(state,11.5,now,{})
+            self.assertEqual([x.args[0]["id"] for x in notify.call_args_list],[31])
+            self.assertTrue(set(FAVORITE_SEARCH_TERMS).issubset(queries))
+            self.assertEqual(state["vintage_last_success"],now.isoformat())
+
+    def test_auction_groups_and_category_sweep_use_dynamic_pages(self):
+        first=FAVORITE_SEARCH_TERMS[0]
+        def api(path,data=None):
+            p=data["pageNumber"]
+            self.assertEqual(data["mode"],"Or" if data["searchWords"] else "And")
+            self.assertEqual(data["categoryId"],0 if data["searchWords"] else 293307)
+            return {"items":[listing(id=p,shortDescription="Skyridge Gengar H9/H32")],
+                    "totalNumberOfPages":14,"errors":[]}
+        with patch("tradera.api",side_effect=api):
+            for query in (first,""):
+                self.assertEqual(len(list(search(query,"auctions",11.5,NOW,set()))),14)
+
+    def test_auction_target_search_filters_and_deduplicates(self):
+        now=datetime.now(timezone.utc)
+        wanted=listing(id=31,shortDescription="Skyridge H9/H32",endDate=(now+timedelta(hours=1)).isoformat())
+        other=listing(id=33,shortDescription="Pokemon Pikachu 86/110 Legendary Collection",endDate=(now+timedelta(hours=1)).isoformat())
+        def search(query,*args):
+            return [wanted,other] if query in FAVORITE_SEARCH_TERMS or not query else []
         with patch.dict("os.environ",{"TRADERA_APP_ID":"test","TRADERA_APP_KEY":"test","DISCORD_WEBHOOK_TRADERA_VINTAGE":"test","DISCORD_WEBHOOK_TRADERA_AUCTIONS":"test"}), \
                 patch("tradera.STATE") as state, patch("tradera.fx",return_value=11.5), \
                 patch("tradera.search",side_effect=search), patch("tradera.scan_vintage"), \

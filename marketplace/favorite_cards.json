@@ -1,0 +1,3213 @@
+{
+  "source": "CardCorpus dataset snapshot 2026-12-20 (https://github.com/cardcorpus/pokemon-card-dataset), English checklist cross-check PokemonTCG/pokemon-tcg-data; additional Japanese promos verified against Bulbapedia. Includes nonfoil IDs solely to reject ambiguous listings. Original card identification only; no images or prices.",
+  "sets": [
+    {
+      "id": "english/aquapolis",
+      "language": "en",
+      "set": "Aquapolis",
+      "aliases": [
+        "Aquapolis"
+      ],
+      "cards": [
+        {
+          "species": "espeon",
+          "name": "Espeon",
+          "number": "11/147",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Tyranitar",
+          "number": "40/147",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "umbreon",
+          "name": "Umbreon",
+          "number": "41/147",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "eevee",
+          "name": "Eevee",
+          "number": "75/147",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "psyduck",
+          "name": "Psyduck",
+          "number": "104/147",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "lugia",
+          "name": "Lugia",
+          "number": "149/147",
+          "finish": [
+            "holo"
+          ],
+          "kind": "crystal"
+        },
+        {
+          "species": "espeon",
+          "name": "Espeon",
+          "number": "H9/H32",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Tyranitar",
+          "number": "H28/H32",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "umbreon",
+          "name": "Umbreon",
+          "number": "H29/H32",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "english/neo-genesis",
+      "language": "en",
+      "set": "Neo Genesis",
+      "aliases": [
+        "Neo Genesis",
+        "Neo 1",
+        "Neo1"
+      ],
+      "cards": [
+        {
+          "species": "lugia",
+          "name": "Lugia",
+          "number": "9/111",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu",
+          "number": "70/111",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "english/neo-revelation",
+      "language": "en",
+      "set": "Neo Revelation",
+      "aliases": [
+        "Neo Revelation",
+        "Neo 3",
+        "Neo3"
+      ],
+      "cards": [
+        {
+          "species": "celebi",
+          "name": "Celebi",
+          "number": "3/64",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "ho-oh",
+          "name": "Ho-oh",
+          "number": "7/64",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "celebi",
+          "name": "Celebi",
+          "number": "16/64",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "ho-oh",
+          "name": "Ho-oh",
+          "number": "18/64",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "lugia",
+          "name": "Lugia",
+          "number": "20/64",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gyarados",
+          "name": "Shining Gyarados",
+          "number": "65/64",
+          "finish": [
+            "holo"
+          ],
+          "kind": "shining"
+        },
+        {
+          "species": "magikarp",
+          "name": "Shining Magikarp",
+          "number": "66/64",
+          "finish": [
+            "holo"
+          ],
+          "kind": "shining"
+        }
+      ]
+    },
+    {
+      "id": "english/neo-destiny",
+      "language": "en",
+      "set": "Neo Destiny",
+      "aliases": [
+        "Neo Destiny",
+        "Neo 4",
+        "Neo4"
+      ],
+      "cards": [
+        {
+          "species": "espeon",
+          "name": "Dark Espeon",
+          "number": "4/105",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gengar",
+          "name": "Dark Gengar",
+          "number": "6/105",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Dark Tyranitar",
+          "number": "11/105",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "dragonite",
+          "name": "Light Dragonite",
+          "number": "14/105",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "psyduck",
+          "name": "Psyduck",
+          "number": "79/105",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "celebi",
+          "name": "Shining Celebi",
+          "number": "106/105",
+          "finish": [
+            "holo"
+          ],
+          "kind": "shining"
+        },
+        {
+          "species": "charizard",
+          "name": "Shining Charizard",
+          "number": "107/105",
+          "finish": [
+            "holo"
+          ],
+          "kind": "shining"
+        },
+        {
+          "species": "mewtwo",
+          "name": "Shining Mewtwo",
+          "number": "109/105",
+          "finish": [
+            "holo"
+          ],
+          "kind": "shining"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Shining Tyranitar",
+          "number": "113/105",
+          "finish": [
+            "holo"
+          ],
+          "kind": "shining"
+        }
+      ]
+    },
+    {
+      "id": "english/legendary-collection",
+      "language": "en",
+      "set": "Legendary Collection",
+      "aliases": [
+        "Legendary Collection",
+        "Legendary Collection Reverse"
+      ],
+      "cards": [
+        {
+          "species": "charizard",
+          "name": "Charizard",
+          "number": "3/110",
+          "finish": [
+            "plain",
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "dragonite",
+          "name": "Dark Dragonite",
+          "number": "5/110",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gengar",
+          "name": "Gengar",
+          "number": "11/110",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gyarados",
+          "name": "Gyarados",
+          "number": "12/110",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mewtwo",
+          "name": "Mewtwo",
+          "number": "29/110",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "magikarp",
+          "name": "Magikarp",
+          "number": "52/110",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "snorlax",
+          "name": "Snorlax",
+          "number": "64/110",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "eevee",
+          "name": "Eevee",
+          "number": "74/110",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu",
+          "number": "86/110",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "psyduck",
+          "name": "Psyduck",
+          "number": "88/110",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "charizard",
+          "name": "Charizard",
+          "number": "S1",
+          "finish": [
+            "reverse"
+          ],
+          "kind": "box_topper"
+        },
+        {
+          "species": "mewtwo",
+          "name": "Mewtwo",
+          "number": "S4",
+          "finish": [
+            "reverse"
+          ],
+          "kind": "box_topper"
+        }
+      ]
+    },
+    {
+      "id": "english/expedition-base-set",
+      "language": "en",
+      "set": "Expedition Base Set",
+      "aliases": [
+        "Expedition Base Set",
+        "Expedition",
+        "e-Card Expedition"
+      ],
+      "cards": [
+        {
+          "species": "charizard",
+          "name": "Charizard",
+          "number": "6/165",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "dragonite",
+          "name": "Dragonite",
+          "number": "9/165",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gengar",
+          "name": "Gengar",
+          "number": "13/165",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mew",
+          "name": "Mew",
+          "number": "19/165",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mewtwo",
+          "name": "Mewtwo",
+          "number": "20/165",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Tyranitar",
+          "number": "29/165",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "charizard",
+          "name": "Charizard",
+          "number": "39/165",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "charizard",
+          "name": "Charizard",
+          "number": "40/165",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "dragonite",
+          "name": "Dragonite",
+          "number": "43/165",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gengar",
+          "name": "Gengar",
+          "number": "48/165",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mew",
+          "name": "Mew",
+          "number": "55/165",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mewtwo",
+          "name": "Mewtwo",
+          "number": "56/165",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Tyranitar",
+          "number": "66/165",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "magikarp",
+          "name": "Magikarp",
+          "number": "118/165",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu",
+          "number": "124/165",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "english/skyridge",
+      "language": "en",
+      "set": "Skyridge",
+      "aliases": [
+        "Skyridge"
+      ],
+      "cards": [
+        {
+          "species": "gengar",
+          "name": "Gengar",
+          "number": "10/144",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gyarados",
+          "name": "Gyarados",
+          "number": "11/144",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "umbreon",
+          "name": "Umbreon",
+          "number": "32/144",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "eevee",
+          "name": "Eevee",
+          "number": "54/144",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "magikarp",
+          "name": "Magikarp",
+          "number": "75/144",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu",
+          "number": "84/144",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "snorlax",
+          "name": "Snorlax",
+          "number": "100/144",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "celebi",
+          "name": "Celebi",
+          "number": "145/144",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "crystal"
+        },
+        {
+          "species": "charizard",
+          "name": "Charizard",
+          "number": "146/144",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "crystal"
+        },
+        {
+          "species": "ho-oh",
+          "name": "Ho-oh",
+          "number": "149/144",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "crystal"
+        },
+        {
+          "species": "gengar",
+          "name": "Gengar",
+          "number": "H9/H32",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gyarados",
+          "name": "Gyarados",
+          "number": "H10/H32",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "umbreon",
+          "name": "Umbreon",
+          "number": "H30/H32",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "english/ex-firered-leafgreen",
+      "language": "en",
+      "set": "EX FireRed & LeafGreen",
+      "aliases": [
+        "EX FireRed & LeafGreen",
+        "FireRed & LeafGreen",
+        "FireRed LeafGreen",
+        "Fire Red Leaf Green",
+        "Fire Red and Leaf Green",
+        "FRLG"
+      ],
+      "cards": [
+        {
+          "species": "snorlax",
+          "name": "Snorlax",
+          "number": "15/112",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "magikarp",
+          "name": "Magikarp",
+          "number": "67/112",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu",
+          "number": "74/112",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "charizard",
+          "name": "Charizard ex",
+          "number": "105/112",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "gengar",
+          "name": "Gengar ex",
+          "number": "108/112",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "gyarados",
+          "name": "Gyarados ex",
+          "number": "109/112",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        }
+      ]
+    },
+    {
+      "id": "english/ex-team-rocket-returns",
+      "language": "en",
+      "set": "EX Team Rocket Returns",
+      "aliases": [
+        "EX Team Rocket Returns",
+        "Team Rocket Returns",
+        "Rocket Returns",
+        "TRR"
+      ],
+      "cards": [
+        {
+          "species": "dragonite",
+          "name": "Dark Dragonite",
+          "number": "15/109",
+          "finish": [
+            "plain",
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Dark Tyranitar",
+          "number": "19/109",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Dark Tyranitar",
+          "number": "20/109",
+          "finish": [
+            "plain",
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gyarados",
+          "name": "Dark Gyarados",
+          "number": "36/109",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "magikarp",
+          "name": "Magikarp",
+          "number": "65/109",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "psyduck",
+          "name": "Psyduck",
+          "number": "70/109",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mewtwo",
+          "name": "Rocket's Mewtwo ex",
+          "number": "99/109",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "snorlax",
+          "name": "Rocket's Snorlax ex",
+          "number": "104/109",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        }
+      ]
+    },
+    {
+      "id": "english/ex-deoxys",
+      "language": "en",
+      "set": "EX Deoxys",
+      "aliases": [
+        "EX Deoxys",
+        "Deoxys"
+      ],
+      "cards": [
+        {
+          "species": "gyarados",
+          "name": "Gyarados",
+          "number": "8/107",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "rayquaza",
+          "name": "Rayquaza",
+          "number": "22/107",
+          "finish": [
+            "plain",
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "magikarp",
+          "name": "Magikarp",
+          "number": "64/107",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "rayquaza",
+          "name": "Rayquaza ex",
+          "number": "102/107",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "latias",
+          "name": "Latias ☆",
+          "number": "105/107",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        },
+        {
+          "species": "latios",
+          "name": "Latios ☆",
+          "number": "106/107",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        },
+        {
+          "species": "rayquaza",
+          "name": "Rayquaza ☆",
+          "number": "107/107",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        }
+      ]
+    },
+    {
+      "id": "english/ex-unseen-forces",
+      "language": "en",
+      "set": "EX Unseen Forces",
+      "aliases": [
+        "EX Unseen Forces",
+        "Unseen Forces"
+      ],
+      "cards": [
+        {
+          "species": "ho-oh",
+          "name": "Ho-Oh",
+          "number": "27/115",
+          "finish": [
+            "plain",
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "lugia",
+          "name": "Lugia",
+          "number": "29/115",
+          "finish": [
+            "plain",
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "eevee",
+          "name": "Eevee",
+          "number": "55/115",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "espeon",
+          "name": "Espeon ex",
+          "number": "102/115",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "ho-oh",
+          "name": "Ho-Oh ex",
+          "number": "104/115",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "lugia",
+          "name": "Lugia ex",
+          "number": "105/115",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Tyranitar ex",
+          "number": "111/115",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "umbreon",
+          "name": "Umbreon ex",
+          "number": "112/115",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "celebi",
+          "name": "Celebi ex",
+          "number": "117/115",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        }
+      ]
+    },
+    {
+      "id": "english/ex-delta-species",
+      "language": "en",
+      "set": "EX Delta Species",
+      "aliases": [
+        "EX Delta Species",
+        "Delta Species"
+      ],
+      "cards": [
+        {
+          "species": "dragonite",
+          "name": "Dragonite δ",
+          "number": "3/113",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "espeon",
+          "name": "Espeon δ",
+          "number": "4/113",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "latias",
+          "name": "Latias δ",
+          "number": "8/113",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "latios",
+          "name": "Latios δ",
+          "number": "9/113",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mewtwo",
+          "name": "Mewtwo δ",
+          "number": "12/113",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "rayquaza",
+          "name": "Rayquaza δ",
+          "number": "13/113",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Tyranitar δ",
+          "number": "16/113",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "umbreon",
+          "name": "Umbreon δ",
+          "number": "17/113",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "eevee",
+          "name": "Eevee δ",
+          "number": "68/113",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "eevee",
+          "name": "Eevee",
+          "number": "69/113",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "english/ex-legend-maker",
+      "language": "en",
+      "set": "EX Legend Maker",
+      "aliases": [
+        "EX Legend Maker",
+        "Legend Maker"
+      ],
+      "cards": [
+        {
+          "species": "gengar",
+          "name": "Gengar",
+          "number": "5/92",
+          "finish": [
+            "plain",
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mew",
+          "name": "Mew",
+          "number": "10/92",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mew",
+          "name": "Mew ex",
+          "number": "88/92",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu δ",
+          "number": "93/92",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "english/ex-holon-phantoms",
+      "language": "en",
+      "set": "EX Holon Phantoms",
+      "aliases": [
+        "EX Holon Phantoms",
+        "Holon Phantoms",
+        "Holon Phantom"
+      ],
+      "cards": [
+        {
+          "species": "gyarados",
+          "name": "Gyarados δ",
+          "number": "8/110",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "latias",
+          "name": "Latias δ",
+          "number": "11/110",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "latios",
+          "name": "Latios δ",
+          "number": "12/110",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "rayquaza",
+          "name": "Rayquaza δ",
+          "number": "16/110",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "latias",
+          "name": "Latias δ",
+          "number": "21/110",
+          "finish": [
+            "plain",
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "latios",
+          "name": "Latios δ",
+          "number": "22/110",
+          "finish": [
+            "plain",
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mewtwo",
+          "name": "Mewtwo δ",
+          "number": "24/110",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "rayquaza",
+          "name": "Rayquaza δ",
+          "number": "26/110",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "magikarp",
+          "name": "Magikarp δ",
+          "number": "69/110",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu",
+          "number": "78/110",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu δ",
+          "number": "79/110",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "psyduck",
+          "name": "Psyduck δ",
+          "number": "81/110",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mew",
+          "name": "Mew ex",
+          "number": "100/110",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "gyarados",
+          "name": "Gyarados ☆ δ",
+          "number": "102/110",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        },
+        {
+          "species": "mewtwo",
+          "name": "Mewtwo ☆",
+          "number": "103/110",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu ☆",
+          "number": "104/110",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        },
+        {
+          "species": "mew",
+          "name": "Mew",
+          "number": "111/110",
+          "finish": [
+            "plain",
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "english/ex-crystal-guardians",
+      "language": "en",
+      "set": "EX Crystal Guardians",
+      "aliases": [
+        "EX Crystal Guardians",
+        "Crystal Guardians"
+      ],
+      "cards": [
+        {
+          "species": "charizard",
+          "name": "Charizard δ",
+          "number": "4/100",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "celebi",
+          "name": "Celebi ☆",
+          "number": "100/100",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        }
+      ]
+    },
+    {
+      "id": "english/ex-dragon-frontiers",
+      "language": "en",
+      "set": "EX Dragon Frontiers",
+      "aliases": [
+        "EX Dragon Frontiers",
+        "Dragon Frontiers"
+      ],
+      "cards": [
+        {
+          "species": "snorlax",
+          "name": "Snorlax δ",
+          "number": "10/101",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "dragonite",
+          "name": "Dragonite ex δ",
+          "number": "91/101",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "latias",
+          "name": "Latias ex δ",
+          "number": "95/101",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "latios",
+          "name": "Latios ex δ",
+          "number": "96/101",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "rayquaza",
+          "name": "Rayquaza ex δ",
+          "number": "97/101",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Tyranitar ex δ",
+          "number": "99/101",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "charizard",
+          "name": "Charizard ☆ δ",
+          "number": "100/101",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        },
+        {
+          "species": "mew",
+          "name": "Mew ☆ δ",
+          "number": "101/101",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        }
+      ]
+    },
+    {
+      "id": "english/ex-power-keepers",
+      "language": "en",
+      "set": "EX Power Keepers",
+      "aliases": [
+        "EX Power Keepers",
+        "Power Keepers"
+      ],
+      "cards": [
+        {
+          "species": "charizard",
+          "name": "Charizard",
+          "number": "6/108",
+          "finish": [
+            "reverse",
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu",
+          "number": "57/108",
+          "finish": [
+            "plain",
+            "reverse"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/the-town-on-no-map",
+      "language": "ja",
+      "set": "The Town on No Map",
+      "aliases": [
+        "The Town on No Map",
+        "地図にない町",
+        "Town on No Map",
+        "Town with No Map",
+        "e2",
+        "Aquapolis"
+      ],
+      "cards": [
+        {
+          "species": "psyduck",
+          "name": "Psyduck",
+          "japanese": "コダック",
+          "number": "020/092",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "espeon",
+          "name": "Espeon",
+          "japanese": "エーフィ",
+          "number": "045/092",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "espeon",
+          "name": "Espeon",
+          "japanese": "エーフィ",
+          "number": "046/092",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "eevee",
+          "name": "Eevee",
+          "japanese": "イーブイ",
+          "number": "058/092",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "umbreon",
+          "name": "Umbreon",
+          "japanese": "ブラッキー",
+          "number": "067/092",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "umbreon",
+          "name": "Umbreon",
+          "japanese": "ブラッキー",
+          "number": "068/092",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/wind-from-the-sea",
+      "language": "ja",
+      "set": "Wind from the Sea",
+      "aliases": [
+        "Wind from the Sea",
+        "海からの風",
+        "Wind from Sea",
+        "e3",
+        "Aquapolis"
+      ],
+      "cards": [
+        {
+          "species": "tyranitar",
+          "name": "Tyranitar",
+          "japanese": "バンギラス",
+          "number": "070/087",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Tyranitar",
+          "japanese": "バンギラス",
+          "number": "071/087",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "lugia",
+          "name": "Lugia",
+          "japanese": "ルギア",
+          "number": "090/087",
+          "finish": [
+            "holo"
+          ],
+          "kind": "crystal"
+        }
+      ]
+    },
+    {
+      "id": "japanese/gold-silver-to-a-new-world-neo-genesis",
+      "language": "ja",
+      "set": "Gold Silver to a new World (Neo Genesis)",
+      "aliases": [
+        "Gold Silver to a new World (Neo Genesis)",
+        "金、銀、新世界へ...",
+        "Gold Silver to a New World",
+        "Gold Silver New World",
+        "Neo Genesis",
+        "Neo 1"
+      ],
+      "cards": [
+        {
+          "species": "pikachu",
+          "name": "Pikachu",
+          "japanese": "ピカチュウ",
+          "number": "No. 025",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "lugia",
+          "name": "Lugia",
+          "japanese": "ルギア",
+          "number": "No. 249",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/awakening-legends-neo-revelation",
+      "language": "ja",
+      "set": "Awakening Legends (Neo Revelation)",
+      "aliases": [
+        "Awakening Legends (Neo Revelation)",
+        "めざめる伝説",
+        "Awakening Legends",
+        "Awakening of Legends",
+        "Neo Revelation",
+        "Neo 3"
+      ],
+      "cards": [
+        {
+          "species": "magikarp",
+          "name": "Shining Magikarp",
+          "japanese": "ひかるコイキング",
+          "number": "No. 129",
+          "finish": [
+            "holo"
+          ],
+          "kind": "shining"
+        },
+        {
+          "species": "gyarados",
+          "name": "Shining Gyarados",
+          "japanese": "ひかるギャラドス",
+          "number": "No. 130",
+          "finish": [
+            "holo"
+          ],
+          "kind": "shining"
+        },
+        {
+          "species": "ho-oh",
+          "name": "Ho-oh",
+          "japanese": "ホウオウ",
+          "number": "No. 250",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "celebi",
+          "name": "Celebi",
+          "japanese": "セレビィ",
+          "number": "No. 251",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/neo-premium-file-3",
+      "language": "ja",
+      "set": "Neo Premium File 3",
+      "aliases": [
+        "Neo Premium File 3",
+        "プレミアムファイル3",
+        "Neo Revelation"
+      ],
+      "cards": [
+        {
+          "species": "lugia",
+          "name": "Lugia",
+          "japanese": "ルギア",
+          "number": "No. 249",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "ho-oh",
+          "name": "Ho-Oh",
+          "japanese": "ホウオウ",
+          "number": "No. 250",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "celebi",
+          "name": "Celebi",
+          "japanese": "セレビィ",
+          "number": "No. 251",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/darkness-and-to-light-neo-destiny",
+      "language": "ja",
+      "set": "Darkness and to Light (Neo Destiny)",
+      "aliases": [
+        "Darkness and to Light (Neo Destiny)",
+        "闇、そして光へ...",
+        "Darkness and to Light",
+        "Darkness and Light",
+        "Neo Destiny",
+        "Neo 4"
+      ],
+      "cards": [
+        {
+          "species": "charizard",
+          "name": "Shining Charizard",
+          "number": "No. 006",
+          "finish": [
+            "holo"
+          ],
+          "kind": "shining"
+        },
+        {
+          "species": "psyduck",
+          "name": "Psyduck",
+          "japanese": "コダック",
+          "number": "No. 054",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gengar",
+          "name": "Dark Gengar",
+          "number": "No. 094",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "dragonite",
+          "name": "Light Dragonite",
+          "number": "No. 149",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mewtwo",
+          "name": "Shining Mewtwo",
+          "number": "No. 150",
+          "finish": [
+            "holo"
+          ],
+          "kind": "shining"
+        },
+        {
+          "species": "espeon",
+          "name": "Dark Espeon",
+          "number": "No. 196",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Dark Tyranitar",
+          "number": "No. 248",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Shining Tyranitar",
+          "number": "No. 248",
+          "finish": [
+            "holo"
+          ],
+          "kind": "shining"
+        },
+        {
+          "species": "celebi",
+          "name": "Shining Celebi",
+          "japanese": "ひかるセレビィ",
+          "number": "No. 251",
+          "finish": [
+            "holo"
+          ],
+          "kind": "shining"
+        }
+      ]
+    },
+    {
+      "id": "japanese/expedition-expansion",
+      "language": "ja",
+      "set": "Expedition Expansion",
+      "aliases": [
+        "Expedition Expansion",
+        "第1弾 基本拡張パック",
+        "Base Expansion Pack",
+        "Japanese Expedition",
+        "e1",
+        "Expedition Base Set"
+      ],
+      "cards": [
+        {
+          "species": "magikarp",
+          "name": "Magikarp",
+          "japanese": "コイキング",
+          "number": "012/128",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu",
+          "japanese": "ピカチュウ",
+          "number": "016/128",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "charizard",
+          "name": "Charizard",
+          "japanese": "リザードン",
+          "number": "071/128",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gengar",
+          "name": "Gengar",
+          "japanese": "ゲンガー",
+          "number": "085/128",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mewtwo",
+          "name": "Mewtwo",
+          "japanese": "ミュウツー",
+          "number": "086/128",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mew",
+          "name": "Mew",
+          "japanese": "ミュウ",
+          "number": "087/128",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "dragonite",
+          "name": "Dragonite",
+          "japanese": "カイリュー",
+          "number": "094/128",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Tyranitar",
+          "japanese": "バンギラス",
+          "number": "095/128",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "charizard",
+          "name": "Charizard",
+          "japanese": "リザードン",
+          "number": "103/128",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gengar",
+          "name": "Gengar",
+          "japanese": "ゲンガー",
+          "number": "117/128",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mewtwo",
+          "name": "Mewtwo",
+          "japanese": "ミュウツー",
+          "number": "118/128",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mew",
+          "name": "Mew",
+          "japanese": "ミュウ",
+          "number": "119/128",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "dragonite",
+          "name": "Dragonite",
+          "japanese": "カイリュー",
+          "number": "126/128",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Tyranitar",
+          "japanese": "バンギラス",
+          "number": "127/128",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/pokemon-e-starter-deck",
+      "language": "ja",
+      "set": "Pokémon-e Starter Deck",
+      "aliases": [
+        "Pokémon-e Starter Deck",
+        "スターターパック",
+        "Expedition Base Set"
+      ],
+      "cards": [
+        {
+          "species": "charizard",
+          "name": "Charizard",
+          "japanese": "リザードン",
+          "number": "012/029",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/split-earth",
+      "language": "ja",
+      "set": "Split Earth",
+      "aliases": [
+        "Split Earth",
+        "裂けた大地",
+        "e4",
+        "Skyridge"
+      ],
+      "cards": [
+        {
+          "species": "pikachu",
+          "name": "Pikachu",
+          "japanese": "ピカチュウ",
+          "number": "033/088",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "eevee",
+          "name": "Eevee",
+          "japanese": "イーブイ",
+          "number": "065/088",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "umbreon",
+          "name": "Umbreon",
+          "japanese": "ブラッキー",
+          "number": "071/088",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "umbreon",
+          "name": "Umbreon",
+          "japanese": "ブラッキー",
+          "number": "072/088",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "ho-oh",
+          "name": "Ho-oh",
+          "japanese": "ホウオウ",
+          "number": "091/088",
+          "finish": [
+            "holo"
+          ],
+          "kind": "crystal"
+        }
+      ]
+    },
+    {
+      "id": "japanese/mysterious-mountains",
+      "language": "ja",
+      "set": "Mysterious Mountains",
+      "aliases": [
+        "Mysterious Mountains",
+        "神秘なる山",
+        "Mysterious Mountain",
+        "e5",
+        "Skyridge"
+      ],
+      "cards": [
+        {
+          "species": "magikarp",
+          "name": "Magikarp",
+          "japanese": "コイキング",
+          "number": "026/088",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gyarados",
+          "name": "Gyarados",
+          "japanese": "ギャラドス",
+          "number": "027/088",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gyarados",
+          "name": "Gyarados",
+          "japanese": "ギャラドス",
+          "number": "028/088",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gengar",
+          "name": "Gengar",
+          "japanese": "ゲンガー",
+          "number": "043/088",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gengar",
+          "name": "Gengar",
+          "japanese": "ゲンガー",
+          "number": "044/088",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "snorlax",
+          "name": "Snorlax",
+          "japanese": "カビゴン",
+          "number": "062/088",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "charizard",
+          "name": "Charizard",
+          "japanese": "リザードン",
+          "number": "089/088",
+          "finish": [
+            "holo"
+          ],
+          "kind": "crystal"
+        },
+        {
+          "species": "celebi",
+          "name": "Celebi",
+          "japanese": "セレビィ",
+          "number": "091/088",
+          "finish": [
+            "holo"
+          ],
+          "kind": "crystal"
+        }
+      ]
+    },
+    {
+      "id": "japanese/flight-of-legends",
+      "language": "ja",
+      "set": "Flight of Legends",
+      "aliases": [
+        "Flight of Legends",
+        "伝説の飛翔",
+        "FireRed & LeafGreen"
+      ],
+      "cards": [
+        {
+          "species": "magikarp",
+          "name": "Magikarp",
+          "japanese": "コイキング",
+          "number": "034/082",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gyarados",
+          "name": "Gyarados ex",
+          "japanese": "ギャラドスex",
+          "number": "035/082",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu",
+          "japanese": "ピカチュウ",
+          "number": "037/082",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gengar",
+          "name": "Gengar ex",
+          "japanese": "ゲンガーex",
+          "number": "048/082",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "snorlax",
+          "name": "Snorlax",
+          "japanese": "カビゴン",
+          "number": "074/082",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/venusaur-charizard-blastoise-random-constructed-starter-decks",
+      "language": "ja",
+      "set": "Venusaur, Charizard & Blastoise Random Constructed Starter Decks",
+      "aliases": [
+        "Venusaur, Charizard & Blastoise Random Constructed Starter Decks",
+        "ランダム構築スターター 「フシギバナ★草」「リザードン★炎」「カメックス★水」",
+        "Charizard Random Constructed Starter Deck",
+        "Charizard Starter Deck",
+        "Charizard Fire Deck",
+        "FireRed & LeafGreen"
+      ],
+      "cards": [
+        {
+          "species": "charizard",
+          "name": "Charizard ex",
+          "japanese": "リザードンex",
+          "number": "012/052",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        }
+      ]
+    },
+    {
+      "id": "japanese/rocket-gang-strikes-back",
+      "language": "ja",
+      "set": "Rocket Gang Strikes Back",
+      "aliases": [
+        "Rocket Gang Strikes Back",
+        "ロケット団の逆襲",
+        "Rocket Gang Strikes Back EX",
+        "Team Rocket Returns"
+      ],
+      "cards": [
+        {
+          "species": "snorlax",
+          "name": "Rocket's Snorlax ex",
+          "japanese": "R団のカビゴンex",
+          "number": "062/084",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "mewtwo",
+          "name": "Rocket's Mewtwo ex",
+          "japanese": "R団のミュウツーex",
+          "number": "064/084",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Dark Tyranitar",
+          "japanese": "わるいバンギラス",
+          "number": "070/084",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "celebi",
+          "name": "Rocket's Celebi",
+          "japanese": "R団のセレビィ",
+          "number": "071/084",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/black-deck-kit",
+      "language": "ja",
+      "set": "Black Deck Kit",
+      "aliases": [
+        "Black Deck Kit",
+        "Team Rocket Returns"
+      ],
+      "cards": [
+        {
+          "species": "tyranitar",
+          "name": "Dark Tyranitar",
+          "japanese": "わるいバンギラス",
+          "number": "011/020",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Dark Tyranitar",
+          "japanese": "わるいバンギラス",
+          "number": "012/020",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/silver-deck-kit",
+      "language": "ja",
+      "set": "Silver Deck Kit",
+      "aliases": [
+        "Silver Deck Kit",
+        "Team Rocket Returns"
+      ],
+      "cards": [
+        {
+          "species": "psyduck",
+          "name": "Psyduck",
+          "japanese": "コダック",
+          "number": "001/020",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "magikarp",
+          "name": "Magikarp",
+          "japanese": "コイキング",
+          "number": "002/020",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gyarados",
+          "name": "Dark Gyarados",
+          "japanese": "わるいギャラドス",
+          "number": "004/020",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "dragonite",
+          "name": "Dark Dragonite",
+          "japanese": "わるいカイリュー",
+          "number": "013/020",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "dragonite",
+          "name": "Dark Dragonite",
+          "japanese": "わるいカイリュー",
+          "number": "014/020",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/clash-of-the-blue-sky",
+      "language": "ja",
+      "set": "Clash of the Blue Sky",
+      "aliases": [
+        "Clash of the Blue Sky",
+        "蒼空の激突",
+        "Deoxys"
+      ],
+      "cards": [
+        {
+          "species": "magikarp",
+          "name": "Magikarp",
+          "japanese": "コイキング",
+          "number": "023/082",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gyarados",
+          "name": "Gyarados",
+          "japanese": "ギャラドス",
+          "number": "024/082",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "latias",
+          "name": "Latias ☆",
+          "japanese": "ラティアス☆",
+          "number": "065/082",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        },
+        {
+          "species": "latios",
+          "name": "Latios ☆",
+          "japanese": "ラティオス☆",
+          "number": "066/082",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        },
+        {
+          "species": "rayquaza",
+          "name": "Rayquaza ☆",
+          "japanese": "レックウザ☆",
+          "number": "067/082",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        }
+      ]
+    },
+    {
+      "id": "japanese/rayquaza-constructed-starter-deck",
+      "language": "ja",
+      "set": "Rayquaza Constructed Starter Deck",
+      "aliases": [
+        "Rayquaza Constructed Starter Deck",
+        "Deoxys"
+      ],
+      "cards": [
+        {
+          "species": "rayquaza",
+          "name": "Rayquaza ex",
+          "japanese": "レックウザex",
+          "number": "008/015",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        }
+      ]
+    },
+    {
+      "id": "japanese/golden-sky-silvery-ocean",
+      "language": "ja",
+      "set": "Golden Sky, Silvery Ocean",
+      "aliases": [
+        "Golden Sky, Silvery Ocean",
+        "金の空、銀の海",
+        "Golden Sky Silvery Ocean",
+        "Gold Sky Silver Ocean",
+        "Golden Sky Silver Ocean",
+        "Unseen Forces"
+      ],
+      "cards": [
+        {
+          "species": "ho-oh",
+          "name": "Ho-Oh ex",
+          "japanese": "ホウオウex",
+          "number": "020/106",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "espeon",
+          "name": "Espeon ex",
+          "japanese": "エーフィex",
+          "number": "041/106",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "eevee",
+          "name": "Eevee",
+          "japanese": "イーブイ",
+          "number": "079/106",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "lugia",
+          "name": "Lugia ex",
+          "japanese": "ルギアex",
+          "number": "090/106",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "umbreon",
+          "name": "Umbreon ex",
+          "japanese": "ブラッキーex",
+          "number": "091/106",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Tyranitar ex",
+          "japanese": "バンギラスex",
+          "number": "093/106",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        }
+      ]
+    },
+    {
+      "id": "japanese/holon-research-tower",
+      "language": "ja",
+      "set": "Holon Research Tower",
+      "aliases": [
+        "Holon Research Tower",
+        "ホロンの研究塔",
+        "Delta Species"
+      ],
+      "cards": [
+        {
+          "species": "mewtwo",
+          "name": "Mewtwo δ",
+          "japanese": "ミュウツー",
+          "number": "019/086",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "tyranitar",
+          "name": "Tyranitar δ",
+          "japanese": "バンギラス",
+          "number": "020/086",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "dragonite",
+          "name": "Dragonite δ",
+          "japanese": "カイリュー",
+          "number": "039/086",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "latias",
+          "name": "Latias δ",
+          "japanese": "ラティアス",
+          "number": "041/086",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "latios",
+          "name": "Latios δ",
+          "japanese": "ラティオス",
+          "number": "042/086",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "rayquaza",
+          "name": "Rayquaza δ",
+          "japanese": "レックウザ",
+          "number": "043/086",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "espeon",
+          "name": "Espeon δ",
+          "japanese": "エーフィ",
+          "number": "049/086",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "umbreon",
+          "name": "Umbreon δ",
+          "japanese": "ブラッキー",
+          "number": "069/086",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "eevee",
+          "name": "Eevee δ",
+          "japanese": "イーブイ",
+          "number": "073/086",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/holon-research-tower-fire-quarter-deck",
+      "language": "ja",
+      "set": "Holon Research Tower Fire Quarter Deck",
+      "aliases": [
+        "Holon Research Tower Fire Quarter Deck",
+        "Delta Species"
+      ],
+      "cards": [
+        {
+          "species": "eevee",
+          "name": "Eevee",
+          "japanese": "イーブイ",
+          "number": "007/015",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/holon-research-tower-lightning-quarter-deck",
+      "language": "ja",
+      "set": "Holon Research Tower Lightning Quarter Deck",
+      "aliases": [
+        "Holon Research Tower Lightning Quarter Deck",
+        "Delta Species"
+      ],
+      "cards": [
+        {
+          "species": "eevee",
+          "name": "Eevee",
+          "japanese": "イーブイ",
+          "number": "007/015",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/holon-research-tower-water-quarter-deck",
+      "language": "ja",
+      "set": "Holon Research Tower Water Quarter Deck",
+      "aliases": [
+        "Holon Research Tower Water Quarter Deck",
+        "Delta Species"
+      ],
+      "cards": [
+        {
+          "species": "eevee",
+          "name": "Eevee",
+          "japanese": "イーブイ",
+          "number": "007/015",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/mirage-forest",
+      "language": "ja",
+      "set": "Mirage Forest",
+      "aliases": [
+        "Mirage Forest",
+        "まぼろしの森",
+        "Legend Maker"
+      ],
+      "cards": [
+        {
+          "species": "gengar",
+          "name": "Gengar",
+          "japanese": "ゲンガー",
+          "number": "040/086",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "mew",
+          "name": "Mew ex",
+          "japanese": "ミュウex",
+          "number": "041/086",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        }
+      ]
+    },
+    {
+      "id": "japanese/mirage-s-mew-constructed-starter-deck",
+      "language": "ja",
+      "set": "Mirage's Mew Constructed Starter Deck",
+      "aliases": [
+        "Mirage's Mew Constructed Starter Deck",
+        "構築済みスターター 「まぼろしのミュウ」",
+        "Mirage Mew",
+        "Mirage's Mew",
+        "Mew Starter Deck",
+        "Legend Maker"
+      ],
+      "cards": [
+        {
+          "species": "mew",
+          "name": "Mew",
+          "japanese": "ミュウ",
+          "number": "005/016",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/holon-phantom",
+      "language": "ja",
+      "set": "Holon Phantom",
+      "aliases": [
+        "Holon Phantom",
+        "ホロンの幻影",
+        "Holon Phantoms"
+      ],
+      "cards": [
+        {
+          "species": "gyarados",
+          "name": "Gyarados ☆ δ",
+          "japanese": "ギャラドス☆",
+          "number": "008/052",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        },
+        {
+          "species": "latias",
+          "name": "Latias δ",
+          "japanese": "ラティアス",
+          "number": "010/052",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "latios",
+          "name": "Latios δ",
+          "japanese": "ラティオス",
+          "number": "014/052",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "rayquaza",
+          "name": "Rayquaza δ",
+          "japanese": "レックウザ",
+          "number": "015/052",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "psyduck",
+          "name": "Psyduck δ",
+          "japanese": "コダック",
+          "number": "018/052",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "gyarados",
+          "name": "Gyarados δ",
+          "japanese": "ギャラドス",
+          "number": "024/052",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu δ",
+          "japanese": "ピカチュウ",
+          "number": "041/052",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "magikarp",
+          "name": "Magikarp δ",
+          "japanese": "コイキング",
+          "number": "043/052",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/mew-lucario-gift-box-mew",
+      "language": "ja",
+      "set": "Mew • Lucario Gift Box (Mew)",
+      "aliases": [
+        "Mew • Lucario Gift Box (Mew)",
+        "Mew Lucario Gift Box",
+        "Mew Gift Box",
+        "Holon Phantoms"
+      ],
+      "cards": [
+        {
+          "species": "mew",
+          "name": "Mew ex",
+          "japanese": "ミュウex",
+          "number": "003/015",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        }
+      ]
+    },
+    {
+      "id": "japanese/miracle-crystal",
+      "language": "ja",
+      "set": "Miracle Crystal",
+      "aliases": [
+        "Miracle Crystal",
+        "きせきの結晶",
+        "Crystal Guardians"
+      ],
+      "cards": [
+        {
+          "species": "celebi",
+          "name": "Celebi ☆",
+          "japanese": "セレビィ☆",
+          "number": "004/075",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        },
+        {
+          "species": "charizard",
+          "name": "Charizard δ",
+          "japanese": "リザードン",
+          "number": "032/075",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/offense-and-defense-of-the-furthest-ends",
+      "language": "ja",
+      "set": "Offense and Defense of the Furthest Ends",
+      "aliases": [
+        "Offense and Defense of the Furthest Ends",
+        "さいはての攻防",
+        "Offence and Defence of the Furthest Ends",
+        "Furthest Ends",
+        "Offense Defense",
+        "Dragon Frontiers"
+      ],
+      "cards": [
+        {
+          "species": "snorlax",
+          "name": "Snorlax δ",
+          "japanese": "カビゴン",
+          "number": "001/068",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "dragonite",
+          "name": "Dragonite ex δ",
+          "japanese": "カイリューex",
+          "number": "004/068",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "latias",
+          "name": "Latias ex δ",
+          "japanese": "ラティアスex",
+          "number": "014/068",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "mew",
+          "name": "Mew ☆ δ",
+          "japanese": "ミュウ☆",
+          "number": "015/068",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        },
+        {
+          "species": "latios",
+          "name": "Latios ex δ",
+          "japanese": "ラティオスex",
+          "number": "023/068",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "rayquaza",
+          "name": "Rayquaza ex δ",
+          "japanese": "レックウザex",
+          "number": "028/068",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        },
+        {
+          "species": "charizard",
+          "name": "Charizard ☆ δ",
+          "japanese": "リザードン☆",
+          "number": "052/068",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        }
+      ]
+    },
+    {
+      "id": "japanese/shockwave-tyranitar-ex-constructed-standard-deck",
+      "language": "ja",
+      "set": "Shockwave! Tyranitar ex Constructed Standard Deck",
+      "aliases": [
+        "Shockwave! Tyranitar ex Constructed Standard Deck",
+        "Shockwave Tyranitar",
+        "Tyranitar Deck",
+        "Dragon Frontiers"
+      ],
+      "cards": [
+        {
+          "species": "tyranitar",
+          "name": "Tyranitar ex δ",
+          "japanese": "バンギラスex",
+          "number": "004/024",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        }
+      ]
+    },
+    {
+      "id": "japanese/world-champions-pack",
+      "language": "ja",
+      "set": "World Champions Pack",
+      "aliases": [
+        "World Champions Pack",
+        "ワールドチャンピオンズパック",
+        "WCP",
+        "World Champion Pack",
+        "Power Keepers"
+      ],
+      "cards": [
+        {
+          "species": "charizard",
+          "name": "Charizard",
+          "japanese": "リザードン",
+          "number": "008/108",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        },
+        {
+          "species": "pikachu",
+          "name": "Pikachu",
+          "japanese": "ピカチュウ",
+          "number": "023/108",
+          "finish": [
+            "plain"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/play-promos",
+      "language": "ja",
+      "set": "PLAY Promos",
+      "aliases": [
+        "PLAY Promos",
+        "PLAY Promo",
+        "Players Club"
+      ],
+      "cards": [
+        {
+          "species": "celebi",
+          "name": "Celebi ex",
+          "number": "006/PLAY",
+          "finish": [
+            "holo"
+          ],
+          "kind": "ex"
+        }
+      ]
+    },
+    {
+      "id": "japanese/p-promos",
+      "language": "ja",
+      "set": "P Promos",
+      "aliases": [
+        "P Promos",
+        "P Promo",
+        "Starter Triple Get",
+        "Triple Get"
+      ],
+      "cards": [
+        {
+          "species": "charizard",
+          "name": "Charizard",
+          "number": "014/P",
+          "finish": [
+            "holo"
+          ],
+          "kind": "regular"
+        }
+      ]
+    },
+    {
+      "id": "japanese/mew-lucario-gift-box-pokemon",
+      "language": "ja",
+      "set": "Mew • Lucario Gift Box (Pokémon ☆)",
+      "aliases": [
+        "Mew • Lucario Gift Box (Pokémon ☆)",
+        "Mew Lucario Gift Box",
+        "Gift Box 2005"
+      ],
+      "cards": [
+        {
+          "species": "pikachu",
+          "name": "Pikachu ☆",
+          "japanese": "ピカチュウ☆",
+          "number": "001/002",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        },
+        {
+          "species": "mewtwo",
+          "name": "Mewtwo ☆",
+          "japanese": "ミュウツー☆",
+          "number": "002/002",
+          "finish": [
+            "holo"
+          ],
+          "kind": "gold"
+        }
+      ]
+    }
+  ]
+}

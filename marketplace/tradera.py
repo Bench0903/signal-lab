@@ -3,6 +3,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import xml.etree.ElementTree as ET
+from favorite_cards import FAVORITE_SEARCH_TERMS, favorite_set_decision, favorite_release_reference
 
 STATE = Path("marketplace/tradera-state.json")
 KEYS = ["TRADERA_APP_ID", "TRADERA_APP_KEY", "DISCORD_WEBHOOK_TRADERA_VINTAGE", "DISCORD_WEBHOOK_TRADERA_AUCTIONS"]
@@ -36,8 +37,11 @@ PONCHO_SEARCH_TERMS = ("pikachu poncho", "pikachu pretend", "pikachu mega tokyo"
                        # per channel; exact individual numbers are checked locally.
                        "xy-p", "sm-p")
 VINTAGE_SEARCHES = (("", 293307), ("pokemon", 0), ("pokemonkort", 0), ("pokemonkarte", 0),
-                    *((term, 0) for term in (*COROCORO_SEARCH_TERMS, *PONCHO_SEARCH_TERMS)))
-AUCTION_SEARCH_TERMS = ("pokemon", "pokemonkort", *COROCORO_SEARCH_TERMS, *PONCHO_SEARCH_TERMS)
+                    *((term, 0) for term in (*COROCORO_SEARCH_TERMS, *PONCHO_SEARCH_TERMS, *FAVORITE_SEARCH_TERMS)))
+# The category-wide auction sweep catches number/set-only titles as well.
+# All new group queries use OR, then exact card/foil filtering locally.
+AUCTION_SEARCH_TERMS = ("pokemon", "pokemonkort", *COROCORO_SEARCH_TERMS, *PONCHO_SEARCH_TERMS,
+                        "", *FAVORITE_SEARCH_TERMS)
 VINTAGE = re.compile(r"\b(?:199[89]|200[0-9]|2010|gold[\s-]*star|shining|crystal|lv\.?\s*x|prime|vintage|dragon\s*frontiers|crystal\s*guardians|holon\s*phantoms|delta\s*species|legend\s*maker|unseen\s*forces|power\s*keepers|hidden\s*legends|fire\s*red\s*leaf\s*green|ruby\s*(?:and|&)\s*sapphire|silver\s*border|team\s*rocket|neo\s*(?:genesis|discovery|revelation|destiny)|ex\s*(?:ruby|sandstorm|dragon|hidden|fire|deoxys|emerald|unseen|delta|legend|power|crystal|holon))\b")
 def normalize(s):
     return "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(c))
@@ -191,6 +195,8 @@ def targeted_query_matches(query, title):
         return corocoro_mew(title)
     if query in PONCHO_SEARCH_TERMS:
         return original_poncho_pikachu(title)
+    if query in FAVORITE_SEARCH_TERMS:
+        return favorite_set_decision(title) is True
     return True
 
 def targeted_vintage(title):
@@ -198,7 +204,7 @@ def targeted_vintage(title):
     s = normalize(title)
     if MODERN_REPRINT.search(s):
         return False
-    if corocoro_mew(s) or original_poncho_pikachu(s):
+    if corocoro_mew(s) or original_poncho_pikachu(s) or favorite_set_decision(s) is True:
         return True
     if LUGIA_NAME.search(s):
         if not re.search(r"\b(?:non[ -]?holo|reverse)\b", s):
@@ -269,7 +275,7 @@ BOX_TOPPER_PHRASE = re.compile(r"\bbox[\s-]*topper\b")
 GIFT_BOX_CARD_NUMBER = (number_pattern("001/002"), number_pattern("002/002"))
 GIFT_BOX_CARD_PROOF = re.compile(r"\b(?:psa|bgs|cgc|holo|card|karte|kort|graded)\b")
 
-def product_noise(title, is_gold_star=False, is_collection=False):
+def product_noise(title, is_gold_star=False, is_collection=False, is_favorite=False):
     # A card can legitimately name its original release (JP 2005 Gift Box).
     # Do not bypass the exclusion for an unopened whole box.
     s = BOX_TOPPER_PHRASE.sub("card", title)
@@ -278,6 +284,11 @@ def product_noise(title, is_gold_star=False, is_collection=False):
                  or re.search(r"\bmewtu\b", s))
             and (any(n.search(s) for n in GIFT_BOX_CARD_NUMBER) or GIFT_BOX_CARD_PROOF.search(s))):
         s = GIFT_BOX_PHRASE.sub("gift card release", s)
+    if is_favorite and not SEALED_HINT.search(s) and favorite_release_reference(s):
+        # A verified Japanese single card may legitimately name its original
+        # starter deck or gift-box release. Never exempt sealed/full products.
+        if not re.search(r"\b(?:complete|full|entire|komplett|hela|helt)\s+(?:deck|box)\b", s):
+            s = re.sub(r"\b(?:gift[\s-]*box|(?:constructed[\s-]*)?starter[\s-]*decks?|quarter[\s-]*decks?|standard[\s-]*decks?)\b", "card release", s)
     if is_collection:
         # A confirmed vintage lot can be stored in an album or binder, or sold as a card bundle.
         s = COLLECTION_BINDER_NOISE.sub("card contents", s)
@@ -356,6 +367,13 @@ def vintage(title):
         return False
     if EXPLICIT_GOLD_STAR.search(s) and MODERN_REPRINT.search(s):
         return False
+    # Independently requested grails must remain active even when their titles
+    # refer to a neighboring set (e.g. CoroCoro Mew advertised as Neo 4).
+    if corocoro_mew(s) or original_poncho_pikachu(s) or original_gold_star(s):
+        return True
+    favorite = favorite_set_decision(s)
+    if favorite is not None:
+        return favorite
     if targeted_vintage(s):
         return True
     if re.search(r"\b(expedition|aquapolis|skyridge)\b", s):
@@ -386,22 +404,34 @@ def fx():
 def end(item):
     return datetime.fromisoformat(item["endDate"].replace("Z","+00:00"))
 def search(query, mode, rate, now, previously_scanned):
-    params={"searchWords":query,"categoryId":0,"mode":"And","itemStatus":"Active","itemType":"All","orderBy":"StartDateDescending","itemsPerPage":240}
+    params={"searchWords":query,"categoryId":293307 if not query else 0,
+            "mode":"Or" if query in FAVORITE_SEARCH_TERMS else "And",
+            "itemStatus":"Active","itemType":"All","orderBy":"StartDateDescending","itemsPerPage":240}
     if mode=="auctions":
         params.update(itemType="Auction",orderBy="EndDateAscending",priceMinimum=math.ceil(50*rate),bidsMinimum=1)
-    for page in range(1,13):
+    exhaustive = mode=="auctions" and (not query or query in FAVORITE_SEARCH_TERMS)
+    page=1
+    visited=set()
+    while True:
         result=api("search/advanced",{**params,"pageNumber":page})
         if result.get("errors"): raise RuntimeError("Tradera search returned errors")
         items=result.get("items") or []
-        # Search is sorted newest-first / ending-first. Stop when a full page was scanned
-        # on an earlier run; bid and threshold checks still execute on that page.
-        already_scanned = bool(items) and all(str(x["id"]) in previously_scanned for x in items)
+        if not items: return
+        signature=tuple(str(x["id"]) for x in items)
+        if signature in visited:
+            raise RuntimeError("Tradera repeated an auction/search page")
+        visited.add(signature)
+        # Bid and threshold checks execute even when IDs have been scanned before.
+        already_scanned = all(str(x["id"]) in previously_scanned for x in items)
         for item in items:
             if mode=="auctions" and end(item)>now+timedelta(hours=12): return
             yield item
         if already_scanned and mode=="vintage": return
-        if not items or page>=result["totalNumberOfPages"]: return
-    print("WARNING: page cap reached", mode, query)
+        if page>=result["totalNumberOfPages"]: return
+        if page>=12 and not exhaustive:
+            print("WARNING: page cap reached", mode, query)
+            return
+        page+=1
 def listing_start(item, cache):
     """SearchItem has no startDate in v4; fetch the actual item when needed."""
     key = str(item["id"])
@@ -431,7 +461,9 @@ def eligible(item, mode, rate, now, pokemon_category=False):
     if item.get("isEnded") or end(item)<=now: return False
     is_corocoro_mew = corocoro_mew(title)
     is_poncho = original_poncho_pikachu(title)
-    if not pokemon_category and not is_corocoro_mew and not is_poncho and not POKEMON.search(title): return False
+    favorite = favorite_set_decision(title)
+    is_favorite = favorite is True
+    if not pokemon_category and not is_corocoro_mew and not is_poncho and not is_favorite and not POKEMON.search(title): return False
     # Explicitly reject fake/modern Poncho offers even in general searches.
     if not is_poncho and (PONCHO_COMPOUND.search(title)
             or (PONCHO_PIKACHU_NAME.search(title) and PONCHO_WORD.search(title))
@@ -440,9 +472,10 @@ def eligible(item, mode, rate, now, pokemon_category=False):
     is_gold_star = original_gold_star(title)
     is_collection = vintage_collection(title)
     # Product exclusions always win, even when a wanted Pokémon is printed on the box.
-    if product_noise(title, is_gold_star, is_collection): return False
-    if collection_intent(title) and not is_collection and not is_gold_star and not is_poncho: return False
-    if not is_collection and not is_gold_star and not is_corocoro_mew and not is_poncho and not PRIORITY_NAME.search(title): return False
+    if favorite is False and not is_collection and not is_gold_star and not is_poncho and not is_corocoro_mew: return False
+    if product_noise(title, is_gold_star, is_collection, is_favorite): return False
+    if collection_intent(title) and not is_collection and not is_gold_star and not is_poncho and not is_favorite: return False
+    if not is_collection and not is_gold_star and not is_corocoro_mew and not is_poncho and not is_favorite and not PRIORITY_NAME.search(title): return False
     if mode=="vintage":
         if is_collection: return True
         if re.search(r"\b(?:shining\s*fates|shining\s*legends|destined\s*rivals|journey\s*together)\b", title):
@@ -458,7 +491,7 @@ def scan_vintage(state, rate, now, seller_cache):
     pages = scanned = candidates = too_old = sent = 0
     print(f"vintage scan window {cutoff.isoformat()} -> {now.isoformat()}", flush=True)
     for query, category in VINTAGE_SEARCHES:
-        params = dict(searchWords=query, categoryId=category, mode="And",
+        params = dict(searchWords=query, categoryId=category, mode="Or" if query in FAVORITE_SEARCH_TERMS else "And",
                       itemStatus="Active", itemType="All", orderBy="StartDateDescending",
                       itemsPerPage=240)
         page = 1
@@ -604,7 +637,10 @@ def main():
             for query in AUCTION_SEARCH_TERMS:
                 for item in search(query,mode,rate,now,previously_scanned):
                     scanned[str(item["id"])]=now.isoformat()
-                    if not targeted_query_matches(query, item.get("shortDescription") or ""):
+                    title = item.get("shortDescription") or ""
+                    if not query and favorite_set_decision(title) is not True:
+                        continue
+                    if not targeted_query_matches(query, title):
                         continue
                     if eligible(item,mode,rate,now):
                         found[str(item["id"])]=item
