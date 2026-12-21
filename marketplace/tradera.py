@@ -11,7 +11,11 @@ AUCTION = {"Auction", "AuctionWithBuyItNow"}
 VINTAGE_TRACK_FROM = datetime(2026, 12, 18, 14, 14, tzinfo=timezone.utc)
 VINTAGE_OVERLAP = timedelta(minutes=10)  # search-index delay tolerance
 POKEMON = re.compile(r"\bpokemon(?:[- ]?(?:kort(?:en|et)?|kart(?:e|en)|cards?|kort[\s-]*samling(?:en|ar)?|karten[\s-]*sammlung(?:en)?|album(?:s)?|samling(?:en|ar)?|sammlung(?:en)?|collection(?:s)?))?\b|ホケモン")
-VINTAGE_SEARCHES = (("", 293307), ("pokemon", 0), ("pokemonkort", 0), ("pokemonkarte", 0))
+# Narrow, title-specific searches also find cards listed without "Pokemon".
+COROCORO_SEARCH_TERMS = ("mew corocoro", "mew coro coro", "shining mew", "mew 2001", "ミュウ コロコロ")
+VINTAGE_SEARCHES = (("", 293307), ("pokemon", 0), ("pokemonkort", 0), ("pokemonkarte", 0),
+                    *((term, 0) for term in COROCORO_SEARCH_TERMS))
+AUCTION_SEARCH_TERMS = ("pokemon", "pokemonkort", *COROCORO_SEARCH_TERMS)
 VINTAGE = re.compile(r"\b(?:199[89]|200[0-9]|2010|gold[\s-]*star|shining|crystal|lv\.?\s*x|prime|vintage|dragon\s*frontiers|crystal\s*guardians|holon\s*phantoms|delta\s*species|legend\s*maker|unseen\s*forces|power\s*keepers|hidden\s*legends|fire\s*red\s*leaf\s*green|ruby\s*(?:and|&)\s*sapphire|silver\s*border|team\s*rocket|neo\s*(?:genesis|discovery|revelation|destiny)|ex\s*(?:ruby|sandstorm|dragon|hidden|fire|deoxys|emerald|unseen|delta|legend|power|crystal|holon))\b")
 def normalize(s):
     return "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(c))
@@ -108,11 +112,29 @@ def original_gold_star(title):
                 return True
     return False
 
+COROCORO_MEW_NAME = re.compile(r"\bmew(?:[- ]?(?:kort(?:en|et)?|karte(?:n)?|cards?))?\b|" + re.escape(normalize("ミュウ")) + r"(?!ツー)")
+COROCORO_NAME = re.compile(r"\bcoro[\s-]*coro\b|" + re.escape(normalize("コロコロ")))
+COROCORO_ERA = re.compile(r"\b(?:2001|neo[\s-]*(?:4|iv|destiny))\b")
+COROCORO_SHINING = re.compile(r"\b(?:shining|shiny|schillernd(?:es|e)?)\b|" + re.escape(normalize("ひかる")))
+COROCORO_NUMBER = re.compile(r"(?<![\d/])151(?![\d/])")
+COROCORO_OTHER_PRINT = re.compile(r"\b(?:199[0-9]|2000|200[2-9]|20[1-9][0-9]|shining[\s-]*(?:legends|fates)|non[\s-]*holo|reverse|40\s*/\s*73)\b")
+
+def corocoro_mew(title):
+    """Recognize the Japanese 2001 Shining Mew promo, including terse titles."""
+    s = normalize(title)
+    if not COROCORO_MEW_NAME.search(s) or MODERN_REPRINT.search(s) or COROCORO_OTHER_PRINT.search(s):
+        return False
+    return bool(COROCORO_NAME.search(s)
+                or (COROCORO_SHINING.search(s) and (COROCORO_ERA.search(s) or COROCORO_NUMBER.search(s)))
+                or (COROCORO_ERA.search(s) and COROCORO_NUMBER.search(s)))
+
 def targeted_vintage(title):
     """Match original grails even when sellers omit Gold Star, holo or vintage."""
     s = normalize(title)
     if MODERN_REPRINT.search(s):
         return False
+    if corocoro_mew(s):
+        return True
     if LUGIA_NAME.search(s):
         if not re.search(r"\b(?:non[ -]?holo|reverse)\b", s):
             if (re.search(r"\b(?:aquapolis|crystal|wind\s+from\s+the\s+sea)\b", s)
@@ -342,14 +364,15 @@ def vintage_cutoff(state):
 def eligible(item, mode, rate, now, pokemon_category=False):
     title=normalize(item.get("shortDescription") or "")
     if item.get("isEnded") or end(item)<=now: return False
-    if not pokemon_category and not POKEMON.search(title): return False
+    is_corocoro_mew = corocoro_mew(title)
+    if not pokemon_category and not is_corocoro_mew and not POKEMON.search(title): return False
     if re.search(r"\b(?:proxy|fake|replika|digital|online code)\b",title): return False
     is_gold_star = original_gold_star(title)
     is_collection = vintage_collection(title)
     # Product exclusions always win, even when a wanted Pokémon is printed on the box.
     if product_noise(title, is_gold_star, is_collection): return False
     if collection_intent(title) and not is_collection and not is_gold_star: return False
-    if not is_collection and not is_gold_star and not PRIORITY_NAME.search(title): return False
+    if not is_collection and not is_gold_star and not is_corocoro_mew and not PRIORITY_NAME.search(title): return False
     if mode=="vintage":
         if is_collection: return True
         if re.search(r"\b(?:shining\s*fates|shining\s*legends|destined\s*rivals|journey\s*together)\b", title):
@@ -386,6 +409,8 @@ def scan_vintage(state, rate, now, seller_cache):
             for item in items:
                 key = str(item["id"])
                 if key in seen or key in checked:
+                    continue
+                if query in COROCORO_SEARCH_TERMS and not corocoro_mew(item.get("shortDescription") or ""):
                     continue
                 if not eligible(item,"vintage",rate,now,pokemon_category=bool(category)):
                     continue
@@ -506,9 +531,11 @@ def main():
                     del scanned[item_id]
             previously_scanned=set(scanned)
             found={}
-            for query in ("pokemon","pokemonkort"):
+            for query in AUCTION_SEARCH_TERMS:
                 for item in search(query,mode,rate,now,previously_scanned):
                     scanned[str(item["id"])]=now.isoformat()
+                    if query in COROCORO_SEARCH_TERMS and not corocoro_mew(item.get("shortDescription") or ""):
+                        continue
                     if eligible(item,mode,rate,now):
                         found[str(item["id"])]=item
             count=0
