@@ -538,3 +538,31 @@ Sources: [CardCorpus dataset](https://github.com/cardcorpus/pokemon-card-dataset
 |---|---|---|
 | Charizard | 054/ADV-P | Non-holo |
 
+
+## Additional Japanese promo watchlists (outside the 268 favorite-set IDs)
+
+These are independent exceptions to the favorite Pokémon whitelist in both Tradera monitors. Japanese originals only; exact Munch SM-P IDs are accepted even without the series name. Masaki numbers are Pokédex identifiers, not unique set numbers, so Masaki/Communication Evolution or an original-era Vending context is required. Pokémon Web reprints, fakes, accessories and unrelated promos are excluded.
+
+### Munch: A Retrospective (2018)
+
+| Card | Printed number |
+|---|---|
+| Psyduck | 286/SM-P |
+| Eevee | 287/SM-P |
+| Pikachu | 288/SM-P |
+| Mimikyu | 289/SM-P |
+| Rowlet | 290/SM-P |
+
+Source: [SM-P promotional card checklist](https://bulbapedia.bulbagarden.net/wiki/SM-P).
+
+### Masaki / Communication Evolution Campaign (1998–1999)
+
+| Card | Pokédex number |
+|---|---|
+| Alakazam | 065 |
+| Machamp | 068 |
+| Golem | 076 |
+| Gengar | 094 |
+| Omastar | 139 |
+
+Source: [PSA Masaki promo checklist](https://www.psacard.com/psasetregistry/tcg/japanese-company-sets/1999-pokemon-japanese-vending-holofoil-masaki-promo/composition/21252), [Communication Evolution Campaign](https://bulbapedia.bulbagarden.net/wiki/Gengar_(Communication_Evolution_Campaign_promo)).

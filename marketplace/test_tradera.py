@@ -4,6 +4,10 @@ from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
 from tradera import original_poncho_pikachu, PONCHO_SEARCH_TERMS, PONCHO_PIKACHU_CARDS, corocoro_mew, COROCORO_SEARCH_TERMS, eligible, search, vintage, scan_vintage, vintage_cutoff, VINTAGE_TRACK_FROM, targeted_vintage, GOLD_STAR_CARDS, original_gold_star, PRIORITY_POKEMON, vintage_collection, notify, feedback_label, seller_feedback, main
 
+from tradera import (MUNCH_CARDS, MASAKI_CARDS, PROMO_SEARCH_TERMS, GROUP_SEARCH_TERMS,
+                     VINTAGE_SEARCHES, AUCTION_SEARCH_TERMS, original_munch, original_masaki,
+                     targeted_query_matches)
+
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
 def listing(**kwargs):
     base = dict(id=1, shortDescription="Pokemon Gold Star PSA 8",
@@ -446,6 +450,126 @@ class PonchoPikachuTests(unittest.TestCase):
             main()
         send.assert_called_once_with(wanted,"auctions",11.5,"ok")
 
+
+class ArtPromoTests(unittest.TestCase):
+    def assert_both(self, title, expected=True):
+        for mode in ("vintage", "auctions"):
+            with self.subTest(title=title, mode=mode):
+                self.assertEqual(eligible(listing(shortDescription=title), mode, 11.5, NOW), expected)
+
+    def test_all_five_munch_cards(self):
+        self.assertEqual([n for n, _ in MUNCH_CARDS], ["286/SM-P","287/SM-P","288/SM-P","289/SM-P","290/SM-P"])
+        for number, aliases in MUNCH_CARDS:
+            short=number.split("/")[0]
+            for title in (number, number.replace("/", " ").replace("-", ""),
+                          f"2018 {aliases[0]} #{short} PSA 9", f"Munch #{short} PSA 10",
+                          *(f"{alias} Munch" for alias in aliases), f"{aliases[-1]} ムンク"):
+                with self.subTest(title=title):
+                    self.assertTrue(original_munch(title))
+                    self.assertTrue(targeted_vintage(title))
+                    self.assert_both(title)
+        self.assert_both("Pokemon Munch complete set")
+        self.assert_both("Rowlet Scream")
+        self.assertTrue(targeted_query_matches("sm-p","290/SM-P"))
+        self.assertTrue(targeted_query_matches("sm-p","037/SM-P"))
+        self.assertFalse(targeted_query_matches("sm-p","Pikachu 291/SM-P"))
+
+    def test_all_five_masaki_cards(self):
+        self.assertEqual([n for n, _ in MASAKI_CARDS], ["065","068","076","094","139"])
+        for number, aliases in MASAKI_CARDS:
+            for title in (f"{aliases[0]} Masaki", f"Masaki #{number}",
+                          f"1999 Japanese Vending Holofoil {aliases[0]} {number} PSA 8",
+                          f"{aliases[0]} Communication Evolution Campaign",
+                          *(f"{alias} マサキ" for alias in aliases),
+                          f"{aliases[-1]} 通信進化キャンペーン"):
+                with self.subTest(title=title):
+                    self.assertTrue(original_masaki(title))
+                    self.assertTrue(targeted_vintage(title))
+                    self.assert_both(title)
+        self.assert_both("Pokemon Masaki full set 5 cards")
+
+    def test_noise_and_wrong_prints(self):
+        for title in ("Pokemon Pikachu Munch 291/SM-P", "Pokemon Munch Pikachu 286/SM-P",
+                      "Pokemon Munch Pikachu replica", "Pokemon Munch Eevee poster",
+                      "Pokemon Munch Pikachu binder", "Pokemon Munch Rowlet booster box",
+                      "Pokemon Pikachu 288/SM-P custom", "Pokemon Munch Pikachu English",
+                      "Pokemon Vending Golem 1998 Non-Holo", "Pokemon Alakazam 065",
+                      "Pokemon Alakazam 1999", "Pokemon Masaki Gengar 2001 Pokemon Web",
+                      "Pokemon Masaki Gengar 5/62 Fossil", "Pokemon Masaki Gengar non-holo",
+                      "Pokemon Masaki Alakazam proxy", "Pokemon Masaki Machamp reprint",
+                      "Pokemon Masaki Omastar sealed booster box"):
+            self.assert_both(title, False)
+        self.assertFalse(original_munch("Pikachu 291/SM-P"))
+        self.assertFalse(original_masaki("Golem 076"))
+        self.assertFalse(original_masaki("Machamp Vending 1998"))
+        self.assertFalse(original_masaki("Gengar 094 Pokemon Web"))
+        self.assertFalse(targeted_query_matches(PROMO_SEARCH_TERMS[0],"Gengar 094 Pokemon Web"))
+        self.assertFalse(targeted_query_matches(PROMO_SEARCH_TERMS[0],"Pokemon Rayquaza 2005 Holo"))
+
+    def test_auction_requirements_unchanged(self):
+        for title in ("290/SM-P","Alakazam Masaki"):
+            self.assertFalse(eligible(listing(shortDescription=title,bidCount=0),"auctions",11.5,NOW))
+            self.assertFalse(eligible(listing(shortDescription=title,maxBid=100),"auctions",11.5,NOW))
+            self.assertFalse(eligible(listing(shortDescription=title,endDate=(NOW+timedelta(hours=13)).isoformat()),"auctions",11.5,NOW))
+
+    def test_targeted_scan_deduplicates_and_preserves_cutoff(self):
+        now=VINTAGE_TRACK_FROM+timedelta(days=3)
+        state={"vintage_last_success":(now-timedelta(minutes=15)).isoformat()}
+        def item(key,title,started):
+            return listing(id=key,shortDescription=title,startDate=started.isoformat(),
+                           endDate=(now+timedelta(days=1)).isoformat())
+        wanted=[item(31,"290/SM-P",now-timedelta(minutes=2)),
+                item(32,"Masaki Alakazam",now-timedelta(minutes=3))]
+        old=item(33,"Masaki Golem",now-timedelta(days=1))
+        other=item(34,"Pokemon Munch Eevee replica",now-timedelta(minutes=4))
+        queries=[]
+        def api(path,data=None):
+            self.assertEqual(path,"search/advanced")
+            q=data["searchWords"]
+            queries.append(q)
+            if q in PROMO_SEARCH_TERMS:
+                self.assertEqual(data["mode"],"Or")
+                items=[*wanted,other,old]
+            elif q=="sm-p":
+                items=[wanted[0]]
+            else:
+                items=[]
+            return {"items":items,"totalNumberOfPages":1,"errors":[]}
+        with patch("tradera.api",side_effect=api), patch("tradera.save"), \
+                patch("tradera.seller_feedback",return_value="ok"), patch("tradera.notify") as send:
+            scan_vintage(state,11.5,now,{})
+            self.assertEqual([x.args[0]["id"] for x in send.call_args_list],[31,32])
+            self.assertTrue(set(PROMO_SEARCH_TERMS).issubset(queries))
+            self.assertEqual(state["vintage_last_success"],now.isoformat())
+
+    def test_auction_search_and_category_sweep(self):
+        now=datetime.now(timezone.utc)
+        wanted=[listing(id=31,shortDescription="290/SM-P",endDate=(now+timedelta(hours=1)).isoformat()),
+                listing(id=32,shortDescription="Masaki Alakazam",endDate=(now+timedelta(hours=1)).isoformat())]
+        other=listing(id=33,shortDescription="Pokemon Munch Pikachu 291/SM-P",endDate=(now+timedelta(hours=1)).isoformat())
+        def search(query,*args):
+            if query in PROMO_SEARCH_TERMS or not query:
+                return [*wanted,other]
+            return []
+        with patch.dict("os.environ",{"TRADERA_APP_ID":"test","TRADERA_APP_KEY":"test","DISCORD_WEBHOOK_TRADERA_VINTAGE":"test","DISCORD_WEBHOOK_TRADERA_AUCTIONS":"test"}), \
+                patch("tradera.STATE") as state, patch("tradera.fx",return_value=11.5), \
+                patch("tradera.search",side_effect=search), patch("tradera.scan_vintage"), \
+                patch("tradera.seller_feedback",return_value="ok"), patch("tradera.save"), \
+                patch("tradera.notify") as send:
+            state.exists.return_value=False
+            main()
+        self.assertEqual([x.args[0]["id"] for x in send.call_args_list],[31,32])
+
+    def test_promo_query_paginates_beyond_old_limit(self):
+        first=PROMO_SEARCH_TERMS[0]
+        self.assertIn(first,AUCTION_SEARCH_TERMS)
+        self.assertIn((first,0),VINTAGE_SEARCHES)
+        def api(path,data=None):
+            self.assertEqual(data["mode"],"Or")
+            return {"items":[listing(id=data["pageNumber"],shortDescription="Munch Rowlet")],
+                    "totalNumberOfPages":14,"errors":[]}
+        with patch("tradera.api",side_effect=api):
+            self.assertEqual(len(list(search(first,"auctions",11.5,NOW,set()))),14)
 
 class FavoriteSetTests(unittest.TestCase):
     def test_exact_catalog_counts_and_all_print_ids(self):

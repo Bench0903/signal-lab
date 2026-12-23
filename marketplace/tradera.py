@@ -3,7 +3,8 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import xml.etree.ElementTree as ET
-from favorite_cards import FAVORITE_SEARCH_TERMS, favorite_set_decision, favorite_release_reference
+from functools import lru_cache
+from favorite_cards import FAVORITE_SEARCH_TERMS, favorite_set_decision, favorite_release_reference, LANG_OTHER, LANG_EN, LANG_JA, NON_HOLO
 
 STATE = Path("marketplace/tradera-state.json")
 KEYS = ["TRADERA_APP_ID", "TRADERA_APP_KEY", "DISCORD_WEBHOOK_TRADERA_VINTAGE", "DISCORD_WEBHOOK_TRADERA_AUCTIONS"]
@@ -36,12 +37,16 @@ PONCHO_SEARCH_TERMS = ("pikachu poncho", "pikachu pretend", "pikachu mega tokyo"
                        # Group promo-set searches to avoid 13 separate requests
                        # per channel; exact individual numbers are checked locally.
                        "xy-p", "sm-p")
+# A single OR query keeps the added API work small. The existing sm-p
+# search also finds Munch card numbers even when sellers omit the series name.
+PROMO_SEARCH_TERMS = ("munch masaki scream screaming skriet schrei vending ムンク マサキ 通信進化",)
+GROUP_SEARCH_TERMS = (*FAVORITE_SEARCH_TERMS, *PROMO_SEARCH_TERMS)
 VINTAGE_SEARCHES = (("", 293307), ("pokemon", 0), ("pokemonkort", 0), ("pokemonkarte", 0),
-                    *((term, 0) for term in (*COROCORO_SEARCH_TERMS, *PONCHO_SEARCH_TERMS, *FAVORITE_SEARCH_TERMS)))
+                    *((term, 0) for term in (*COROCORO_SEARCH_TERMS, *PONCHO_SEARCH_TERMS, *GROUP_SEARCH_TERMS)))
 # The category-wide auction sweep catches number/set-only titles as well.
 # All new group queries use OR, then exact favorite-card filtering locally.
 AUCTION_SEARCH_TERMS = ("pokemon", "pokemonkort", *COROCORO_SEARCH_TERMS, *PONCHO_SEARCH_TERMS,
-                        "", *FAVORITE_SEARCH_TERMS)
+                        "", *GROUP_SEARCH_TERMS)
 VINTAGE = re.compile(r"\b(?:199[89]|200[0-9]|2010|gold[\s-]*star|shining|crystal|lv\.?\s*x|prime|vintage|dragon\s*frontiers|crystal\s*guardians|holon\s*phantoms|delta\s*species|legend\s*maker|unseen\s*forces|power\s*keepers|hidden\s*legends|fire\s*red\s*leaf\s*green|ruby\s*(?:and|&)\s*sapphire|silver\s*border|team\s*rocket|neo\s*(?:genesis|discovery|revelation|destiny)|ex\s*(?:ruby|sandstorm|dragon|hidden|fire|deoxys|emerald|unseen|delta|legend|power|crystal|holon))\b")
 def normalize(s):
     return "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(c))
@@ -190,11 +195,93 @@ def original_poncho_pikachu(title):
     return bool(PONCHO_WORD.search(s) or PONCHO_TOKYO.search(s)
                 or (PONCHO_FISH.search(s) and (PONCHO_PRETEND.search(s) or PONCHO_FISH_CONTEXT.search(s))))
 
+# The five original 2018 Munch: A Retrospective SM-P promos.
+MUNCH_CARDS = (
+    ("286/SM-P", ("Psyduck", "Enton", "コダック")),
+    ("287/SM-P", ("Eevee", "Evoli", "イーブイ")),
+    ("288/SM-P", ("Pikachu", "ピカチュウ")),
+    ("289/SM-P", ("Mimikyu", "Mimigma", "ミミッキュ")),
+    ("290/SM-P", ("Rowlet", "Bauz", "モクロー")),
+)
+# Masaki cards have Pokédex numbers, not unique set/collector numbers.
+# Require Masaki/Communication Evolution or an original-era Vending context.
+MASAKI_CARDS = (
+    ("065", ("Alakazam", "Simsala", "フーディン")),
+    ("068", ("Machamp", "Machomei", "カイリキー")),
+    ("076", ("Golem", "Geowaz", "ゴローニャ")),
+    ("094", ("Gengar", "ゲンガー")),
+    ("139", ("Omastar", "Amoroso", "オムスター")),
+)
+MUNCH_CONTEXT = re.compile(r"\b(?:munch(?:s)?|(?:the\s+)?scream(?:ing)?|skriet|(?:der\s+)?schrei|skr[id]k)\b|" + re.escape(normalize("ムンク")))
+MASAKI_CONTEXT = re.compile(r"\b(?:masaki(?:s)?|communication[\s-]*evolution)\b|" + "|".join(re.escape(normalize(n)) for n in ("マサキ", "通信進化")))
+VENDING_CONTEXT = re.compile(r"\b(?:vending(?:[\s-]*machine)?|expansion[\s-]*sheet)\b")
+MASAKI_HOLO = re.compile(r"\b(?:holo(?:foil|graphic|grafisk)?|foil|glittrig)\b|キラ")
+MASAKI_OTHER_PRINT = re.compile(r"\b(?:pokemon[\s-]*web|web[\s-]*(?:series|expansion)|e[\s-]*card|200[0-9]|20[1-9][0-9]|wotc[\s-]*promo|fossil|jungle|base[\s-]*set|expedition|aquapolis|skyridge)\b")
+PROMO_SET = re.compile(r"\b(?:complete|full|komplett|hela|helt)[\s-]*(?:set|series|serie|samling|sammlung)\b|\b(?:5|five|fem|funf)[\s-]*(?:cards|kort|karten|promos)\b")
+PROMO_EXTRA_NOISE = re.compile(r"\b(?:poster|affisch|art[\s-]*print|painting|canvas|magnet|keychain|nyckelring|acrylic|phone[\s-]*case|mug|tavla)\b")
+PROMO_ANY_ID = re.compile(r"(?<![\w/])\d{1,3}\s*(?:/|-)?\s*(?:sm|xy|sv|s)[\s-]*p(?![\w/])|(?<!\d)\d{1,3}\s*/\s*\d{1,3}(?!\d)")
+MASAKI_FRACTION = re.compile(r"(?<!\d)\d{1,3}\s*/\s*\d{1,3}(?!\d)")
+
+@lru_cache(maxsize=32)
+def series_name_pattern(aliases):
+    return re.compile("|".join(priority_name_pattern(alias) for alias in aliases))
+
+def promo_language_ok(s):
+    return bool(LANG_JA.search(s) or not (LANG_OTHER.search(s) or LANG_EN.search(s)))
+
+def promo_noise(s):
+    return bool(MODERN_REPRINT.search(s) or PONCHO_NOISE.search(s)
+                or PONCHO_MODERN.search(s) or PROMO_EXTRA_NOISE.search(s)
+                or not promo_language_ok(s))
+
+@lru_cache(maxsize=1)
+def munch_number_patterns():
+    return tuple((poncho_number_pattern(number), series_name_pattern(aliases),
+                  re.compile(r"(?<![\w/])" + number.split("/")[0] + r"(?![\w/])"))
+                 for number, aliases in MUNCH_CARDS)
+
+def original_munch(title):
+    s = normalize(title)
+    if promo_noise(s):
+        return False
+    rules = munch_number_patterns()
+    names = [name for _, name, _ in rules if name.search(s)]
+    ids = [(name, short) for full, name, short in rules if full.search(s)]
+    if ids:
+        return not names or any(name.search(s) for name, _ in ids)
+    if PROMO_ANY_ID.search(s):
+        return False
+    if MUNCH_CONTEXT.search(s):
+        return bool(names or PROMO_SET.search(s) or any(short.search(s) for _, _, short in rules))
+    # PSA-style titles can omit the series and /SM-P suffix.
+    return bool(re.search(r"\b2018\b", s) and any(name.search(s) and short.search(s) for _, name, short in rules))
+
+def original_masaki(title):
+    s = normalize(title)
+    if promo_noise(s) or MASAKI_OTHER_PRINT.search(s) or NON_HOLO.search(s) or MASAKI_FRACTION.search(s):
+        return False
+    named = any(series_name_pattern(aliases).search(s) for _, aliases in MASAKI_CARDS)
+    if MASAKI_CONTEXT.search(s):
+        return bool(named or PROMO_SET.search(s) or any(re.search(r"(?<![\w/])0*" + str(int(number)) + r"(?![\w/])", s) for number, _ in MASAKI_CARDS))
+    # Number or name alone cannot identify Masaki; other cards share the same Pokédex number.
+    return bool(named and VENDING_CONTEXT.search(s) and (re.search(r"\b1999\b", s) or MASAKI_HOLO.search(s)))
+
+def original_art_promos(title):
+    return original_munch(title) or original_masaki(title)
+
+def art_promo_hint(title):
+    """Stop explicit but invalid series claims from falling through the general auction filter."""
+    s = normalize(title)
+    return bool(MASAKI_CONTEXT.search(s) or MUNCH_CONTEXT.search(s)
+                or any(full.search(s) for full, _, _ in munch_number_patterns()))
+
 def targeted_query_matches(query, title):
     if query in COROCORO_SEARCH_TERMS:
         return corocoro_mew(title)
     if query in PONCHO_SEARCH_TERMS:
-        return original_poncho_pikachu(title)
+        return original_poncho_pikachu(title) or (query == "sm-p" and original_munch(title))
+    if query in PROMO_SEARCH_TERMS:
+        return original_art_promos(title)
     if query in FAVORITE_SEARCH_TERMS:
         return favorite_set_decision(title) is True
     return True
@@ -204,7 +291,7 @@ def targeted_vintage(title):
     s = normalize(title)
     if MODERN_REPRINT.search(s):
         return False
-    if corocoro_mew(s) or original_poncho_pikachu(s) or favorite_set_decision(s) is True:
+    if corocoro_mew(s) or original_poncho_pikachu(s) or original_art_promos(s) or favorite_set_decision(s) is True:
         return True
     if LUGIA_NAME.search(s):
         if not re.search(r"\b(?:non[ -]?holo|reverse)\b", s):
@@ -369,7 +456,7 @@ def vintage(title):
         return False
     # Independently requested grails must remain active even when their titles
     # refer to a neighboring set (e.g. CoroCoro Mew advertised as Neo 4).
-    if corocoro_mew(s) or original_poncho_pikachu(s) or original_gold_star(s):
+    if corocoro_mew(s) or original_poncho_pikachu(s) or original_gold_star(s) or original_art_promos(s):
         return True
     favorite = favorite_set_decision(s)
     if favorite is not None:
@@ -405,11 +492,11 @@ def end(item):
     return datetime.fromisoformat(item["endDate"].replace("Z","+00:00"))
 def search(query, mode, rate, now, previously_scanned):
     params={"searchWords":query,"categoryId":293307 if not query else 0,
-            "mode":"Or" if query in FAVORITE_SEARCH_TERMS else "And",
+            "mode":"Or" if query in GROUP_SEARCH_TERMS else "And",
             "itemStatus":"Active","itemType":"All","orderBy":"StartDateDescending","itemsPerPage":240}
     if mode=="auctions":
         params.update(itemType="Auction",orderBy="EndDateAscending",priceMinimum=math.ceil(50*rate),bidsMinimum=1)
-    exhaustive = mode=="auctions" and (not query or query in FAVORITE_SEARCH_TERMS)
+    exhaustive = mode=="auctions" and (not query or query in GROUP_SEARCH_TERMS or query == "sm-p")
     page=1
     visited=set()
     while True:
@@ -461,9 +548,11 @@ def eligible(item, mode, rate, now, pokemon_category=False):
     if item.get("isEnded") or end(item)<=now: return False
     is_corocoro_mew = corocoro_mew(title)
     is_poncho = original_poncho_pikachu(title)
+    is_art_promo = original_art_promos(title)
+    if not is_art_promo and art_promo_hint(title): return False
     favorite = favorite_set_decision(title)
     is_favorite = favorite is True
-    if not pokemon_category and not is_corocoro_mew and not is_poncho and not is_favorite and not POKEMON.search(title): return False
+    if not pokemon_category and not is_corocoro_mew and not is_poncho and not is_art_promo and not is_favorite and not POKEMON.search(title): return False
     # Explicitly reject fake/modern Poncho offers even in general searches.
     if not is_poncho and (PONCHO_COMPOUND.search(title)
             or (PONCHO_PIKACHU_NAME.search(title) and PONCHO_WORD.search(title))
@@ -472,10 +561,10 @@ def eligible(item, mode, rate, now, pokemon_category=False):
     is_gold_star = original_gold_star(title)
     is_collection = vintage_collection(title)
     # Product exclusions always win, even when a wanted Pokémon is printed on the box.
-    if favorite is False and not is_collection and not is_gold_star and not is_poncho and not is_corocoro_mew: return False
+    if favorite is False and not is_collection and not is_gold_star and not is_poncho and not is_art_promo and not is_corocoro_mew: return False
     if product_noise(title, is_gold_star, is_collection, is_favorite): return False
-    if collection_intent(title) and not is_collection and not is_gold_star and not is_poncho and not is_favorite: return False
-    if not is_collection and not is_gold_star and not is_corocoro_mew and not is_poncho and not is_favorite and not PRIORITY_NAME.search(title): return False
+    if collection_intent(title) and not is_collection and not is_gold_star and not is_poncho and not is_art_promo and not is_favorite: return False
+    if not is_collection and not is_gold_star and not is_corocoro_mew and not is_poncho and not is_art_promo and not is_favorite and not PRIORITY_NAME.search(title): return False
     if mode=="vintage":
         if is_collection: return True
         if re.search(r"\b(?:shining\s*fates|shining\s*legends|destined\s*rivals|journey\s*together)\b", title):
@@ -491,7 +580,7 @@ def scan_vintage(state, rate, now, seller_cache):
     pages = scanned = candidates = too_old = sent = 0
     print(f"vintage scan window {cutoff.isoformat()} -> {now.isoformat()}", flush=True)
     for query, category in VINTAGE_SEARCHES:
-        params = dict(searchWords=query, categoryId=category, mode="Or" if query in FAVORITE_SEARCH_TERMS else "And",
+        params = dict(searchWords=query, categoryId=category, mode="Or" if query in GROUP_SEARCH_TERMS else "And",
                       itemStatus="Active", itemType="All", orderBy="StartDateDescending",
                       itemsPerPage=240)
         page = 1
@@ -638,7 +727,7 @@ def main():
                 for item in search(query,mode,rate,now,previously_scanned):
                     scanned[str(item["id"])]=now.isoformat()
                     title = item.get("shortDescription") or ""
-                    if not query and favorite_set_decision(title) is not True:
+                    if not query and favorite_set_decision(title) is not True and not original_art_promos(title):
                         continue
                     if not targeted_query_matches(query, title):
                         continue
