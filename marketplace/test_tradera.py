@@ -1,4 +1,6 @@
 import unittest
+import urllib.error
+import tradera
 from favorite_cards import FAVORITE_SETS, FAVORITE_SEARCH_TERMS, favorite_set_decision
 from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
@@ -97,6 +99,43 @@ class VintageIncrementalTests(unittest.TestCase):
         self.assertEqual(len(sent),41)
         self.assertEqual(len([c for c in calls if c[0]=="search/advanced"]),2)
 
+    def test_no_detail_requests_for_old_tail(self):
+        # A typical page contains a few new listings and hundreds of older
+        # eligible cards. One confirmed old card is enough to stop this query.
+        state={"vintage_last_success":(self.NOW-timedelta(minutes=15)).isoformat()}
+        ids=list(range(1,241))
+        dates={key:self.NOW-timedelta(days=1) for key in ids}
+        dates[1]=self.NOW-timedelta(minutes=2)
+        dates[2]=self.NOW-timedelta(minutes=3)
+        calls,sent=self.run_scan(state,[[self.item(key) for key in ids]],dates)
+        self.assertEqual(sent,[1,2])
+        self.assertEqual([path for path,_ in calls if path.startswith("items/")],
+                         ["items/1","items/2","items/3"])
+        self.assertEqual(state["vintage_last_success"],self.NOW.isoformat())
+
+    def test_rate_limit_retains_cursor_and_delivered_ids(self):
+        old=(self.NOW-timedelta(minutes=15)).isoformat()
+        state={"vintage_last_success":old}
+        items=[self.item(1),self.item(2)]
+        def api(path, data=None):
+            if path=="search/advanced":
+                return {"items":items,"totalNumberOfPages":1,"errors":[]}
+            if path=="items/1":
+                return {"startDate":(self.NOW-timedelta(minutes=2)).isoformat()}
+            raise tradera.TraderaRateLimited("items/{id}", 1800000000)
+        with patch("tradera.VINTAGE_SEARCHES", (("pokemon",0),)), \
+                patch("tradera.api",side_effect=api), patch("tradera.save"), \
+                patch("tradera.seller_feedback",return_value="ok"), patch("tradera.notify") as notify:
+            with self.assertRaises(tradera.TraderaRateLimited):
+                scan_vintage(state,11.5,self.NOW,{})
+            self.assertEqual(state["vintage_last_success"],old)
+            self.assertIn("1",state["vintage"])
+            self.assertNotIn("2",state["vintage"])
+            self.assertEqual(notify.call_count,1)
+        _,sent=self.run_scan(state,[items],{1:self.NOW-timedelta(minutes=2),2:self.NOW-timedelta(minutes=3)})
+        self.assertEqual(sent,[2])
+        self.assertEqual(state["vintage_last_success"],self.NOW.isoformat())
+
     def test_failed_delivery_does_not_advance(self):
         old=VINTAGE_TRACK_FROM.isoformat()
         state={"vintage_last_success":old}
@@ -116,6 +155,32 @@ class VintageIncrementalTests(unittest.TestCase):
         self.assertTrue(eligible(self.item(2,"Pokémonkarte Charizard Crystal Guardians"),"vintage",11.5,self.NOW))
         self.assertFalse(eligible(self.item(3,"Pokemon Skyridge non-holo"),"vintage",11.5,self.NOW))
         self.assertFalse(eligible(self.item(4,"Pokemon Shining Fates"),"vintage",11.5,self.NOW))
+
+class RateLimitTests(unittest.TestCase):
+    def test_unknown_429_is_not_retried_aggressively(self):
+        error=urllib.error.HTTPError("https://example.test",429,"Too Many Requests",{},None)
+        with patch("tradera.urllib.request.urlopen",side_effect=error) as urlopen, patch("tradera.time.sleep") as sleep:
+            with self.assertRaises(tradera.RateLimited):
+                tradera.request("https://example.test")
+            urlopen.assert_called_once()
+            sleep.assert_not_called()
+
+    def test_server_retry_after_pauses_only_limited_method(self):
+        with patch.dict("os.environ",{"TRADERA_APP_ID":"test","TRADERA_APP_KEY":"test"}), \
+                patch("tradera.API_COOLDOWNS",{}), patch("tradera.time.time",return_value=1000), \
+                patch("tradera.request",side_effect=[tradera.RateLimited(3600),b"{}"]) as req:
+            with self.assertRaises(tradera.TraderaRateLimited):
+                tradera.api("items/123")
+            self.assertEqual(tradera.API_COOLDOWNS,{"items/{id}":4600})
+            with self.assertRaises(tradera.TraderaRateLimited):
+                tradera.api("items/456")
+            self.assertEqual(req.call_count,1)
+            self.assertEqual(tradera.api("search/advanced",{}),{})
+            self.assertEqual(req.call_count,2)
+
+    def test_retry_after_numeric(self):
+        self.assertEqual(tradera.retry_after_seconds({"Retry-After":"120"}),120)
+        self.assertIsNone(tradera.retry_after_seconds({}))
 
 class TargetedVintageTests(unittest.TestCase):
     def test_all_original_gold_stars_english_and_japanese(self):

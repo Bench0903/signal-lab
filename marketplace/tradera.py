@@ -4,6 +4,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 import xml.etree.ElementTree as ET
 from functools import lru_cache
+from email.utils import parsedate_to_datetime
 try:
     from .favorite_cards import FAVORITE_SEARCH_TERMS, favorite_set_decision, favorite_release_reference, LANG_OTHER, LANG_EN, LANG_JA, NON_HOLO
     from .rare_promos import RARE_PROMO_SEARCH_TERMS, rare_promo_decision, rare_release_reference, other_tcg
@@ -479,6 +480,37 @@ def vintage(title):
     if re.search(r"\b(expedition|aquapolis|skyridge)\b", s):
         return bool(re.search(r"\bholo\b", s)) and not re.search(r"\bnon[ -]?holo\b|\breverse\b", s)
     return bool(VINTAGE.search(s))
+# A 429 is a service limit, not a malformed listing. Never retry aggressively.
+API_COOLDOWNS = {}
+DEFAULT_RATE_LIMIT_PAUSE = 30 * 60  # seconds; Retry-After takes precedence
+
+class RateLimited(RuntimeError):
+    def __init__(self, retry_after=None):
+        super().__init__("HTTP 429")
+        self.retry_after = retry_after
+
+class TraderaRateLimited(RuntimeError):
+    def __init__(self, method, until):
+        super().__init__(f"Tradera {method}: HTTP 429; next attempt after "
+                         f"{datetime.fromtimestamp(until, timezone.utc).isoformat()}")
+        self.method = method
+        self.until = until
+
+def retry_after_seconds(headers):
+    raw = headers.get("Retry-After") if headers else None
+    if not raw:
+        return None
+    try:
+        seconds = float(raw)
+        if math.isfinite(seconds):
+            return max(0, seconds)
+    except ValueError:
+        try:
+            return max(0, parsedate_to_datetime(raw).timestamp() - time.time())
+        except (ValueError, TypeError, OverflowError):
+            pass
+    return None
+
 def request(url, data=None, headers=None):
     h = {"User-Agent":"PokemonMarketplaceMonitor/1.0", **(headers or {})}
     if data is not None:
@@ -490,14 +522,36 @@ def request(url, data=None, headers=None):
                 raw=res.read()
                 return raw
         except urllib.error.HTTPError as e:
-            if e.code not in (429,500,502,503,504) or attempt==2:
+            if e.code == 429:
+                delay = retry_after_seconds(e.headers)
+                if delay is not None and delay <= 10 and attempt < 2:
+                    time.sleep(max(1, delay))
+                    continue
+                raise RateLimited(delay) from None
+            if e.code not in (500,502,503,504) or attempt==2:
                 raise RuntimeError(f"HTTP {e.code}") from None
             time.sleep(2**attempt)
         except (OSError, TimeoutError):
             if attempt==2: raise RuntimeError("Network request failed") from None
             time.sleep(2**attempt)
+def check_api_cooldown(method):
+    until = API_COOLDOWNS.get(method, 0)
+    if until > time.time():
+        raise TraderaRateLimited(method, until)
+    API_COOLDOWNS.pop(method, None)
+
 def api(path, data=None):
-    return json.loads(request("https://api.tradera.com/v4/"+path,data,{"X-App-Id":os.environ[KEYS[0]],"X-App-Key":os.environ[KEYS[1]]}))
+    # Quotas are per API method, not per listing or per seller ID.
+    method = re.sub(r"(?<=/)\d+(?=/|$)", "{id}", path)
+    check_api_cooldown(method)
+    try:
+        return json.loads(request("https://api.tradera.com/v4/"+path,data,{"X-App-Id":os.environ[KEYS[0]],"X-App-Key":os.environ[KEYS[1]]}))
+    except RateLimited as exc:
+        # Without a server-specified time, allow capacity to recover before retrying.
+        delay = exc.retry_after if exc.retry_after is not None else DEFAULT_RATE_LIMIT_PAUSE
+        until = time.time() + max(60, delay)
+        API_COOLDOWNS[method] = until
+        raise TraderaRateLimited(method, until) from None
 def fx():
     root=ET.fromstring(request("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"))
     return next(float(e.attrib["rate"]) for e in root.iter() if e.attrib.get("currency")=="SEK")
@@ -620,8 +674,12 @@ def scan_vintage(state, rate, now, seller_cache):
             visited.add(signature)
             pages += 1
             scanned += len(items)
+            reached_cutoff = False
             for item in items:
                 key = str(item["id"])
+                if starts.get(key) is not None and starts[key] < cutoff:
+                    reached_cutoff = True
+                    break
                 if key in seen or key in checked:
                     continue
                 if not targeted_query_matches(query, item.get("shortDescription") or ""):
@@ -633,21 +691,26 @@ def scan_vintage(state, rate, now, seller_cache):
                 started = listing_start(item, starts)
                 if started is None:
                     continue
-                if not cutoff <= started <= now:
+                if started < cutoff:
+                    # StartDateDescending: all subsequent results in this search
+                    # are older. Do not fetch each of their detail records.
                     too_old += 1
+                    reached_cutoff = True
+                    break
+                if started > now:
                     continue
                 feedback = seller_feedback(item,seller_cache)
                 notify({**item,"startDate":started.isoformat()}, "vintage", rate, feedback)
                 seen[key] = end(item).isoformat()
                 save(state)  # retain Discord delivery IDs even if later requests fail
                 sent += 1
-            # The search is sorted by startDate descending. Verify the page boundary
-            # with the detail endpoint rather than guessing from previously seen IDs.
+            if reached_cutoff or page >= result["totalNumberOfPages"]:
+                break
+            # When no matching candidate crossed the cutoff, check the page
+            # boundary before fetching the next page (also works on nonmatches).
             oldest = next((stamp for item in reversed(items)
                            if (stamp := listing_start(item, starts)) is not None), None)
             if oldest is not None and oldest < cutoff:
-                break
-            if page >= result["totalNumberOfPages"]:
                 break
             page += 1
     # Advance only after every search and every Discord delivery succeeded.
@@ -722,14 +785,21 @@ def notify(item, mode, rate, feedback):
     request(os.environ[KEYS[2 if mode=="vintage" else 3]], {"embeds":[embed],"allowed_mentions":{"parse":[]}})
     time.sleep(0.5)
 def main():
+    global API_COOLDOWNS
     missing=[k for k in KEYS if not os.getenv(k)]
     if missing:
         raise SystemExit("Missing secrets: " + ", ".join(missing))
     rate=fx()
     now=datetime.now(timezone.utc)
     state=json.loads(STATE.read_text()) if STATE.exists() else {}
+    # Persist only future method-specific pauses; never reset the listing cursor.
+    API_COOLDOWNS = state.setdefault("tradera_api_cooldowns", {})
+    for method, until in list(API_COOLDOWNS.items()):
+        if until <= time.time():
+            del API_COOLDOWNS[method]
     seller_cache={}
     failures=[]
+    deferred=[]
     for mode in ("auctions","vintage"):
         try:
             seen=state.setdefault(mode,{})
@@ -737,6 +807,9 @@ def main():
                 if datetime.fromisoformat(expiry)<now-timedelta(days=7):
                     del seen[key]
             if mode=="vintage":
+                # Search results currently omit startDate. Do not spend search
+                # quota when the detail endpoint is paused.
+                check_api_cooldown("items/{id}")
                 scan_vintage(state,rate,now,seller_cache)
                 continue
             scanned=state.setdefault("scanned_"+mode,{})
@@ -765,9 +838,15 @@ def main():
                 count+=1
             save(state)
             print(mode, "notified", count)
+        except TraderaRateLimited as exc:
+            deferred.append(mode)
+            print(f"::warning::{mode} postponed: {exc}; notification state and last complete scan retained", flush=True)
+            save(state)
         except Exception as exc:
             failures.append(mode)
             print(f"ERROR: {mode}: {type(exc).__name__}: {exc}", flush=True)
+    if deferred:
+        print("INCOMPLETE — postponed by Tradera rate limit: " + ", ".join(deferred), flush=True)
     if failures:
         raise SystemExit("Failed monitor scan(s): " + ", ".join(failures))
 if __name__=="__main__":
