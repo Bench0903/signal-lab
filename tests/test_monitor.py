@@ -1,4 +1,6 @@
 import datetime as dt
+import json
+from urllib.parse import urlsplit, parse_qs
 import tempfile
 import unittest
 from pathlib import Path
@@ -76,9 +78,114 @@ class MonitorTests(unittest.TestCase):
         self.assertIn("nicht verfügbar",monitor.seller_label({}))
         queries=list(monitor.query_plan(self.config))
         self.assertLess(len(queries),25)
-        self.assertTrue(all(len(q)<=95 for q,_ in queries))
+        self.assertTrue(all(len(q.encode('utf-8'))<=95 for q,_ in queries))
         self.assertTrue(any("daisuki" in q for q,_ in queries))
         self.assertTrue(any("rumble" in q for q,_ in queries))
+
+    def too_large(self):
+        return monitor.EbayHTTPError(400,"api.ebay.com",json.dumps({"errors":[{"errorId":12023,"message":"Too large"}]}))
+
+    def test_api_12023_splits_or_queries_both_modes(self):
+        query="(gengar,munch,masaki,リザードン)"
+        wanted=[listing(itemId="1",title="Gengar Skyridge 10/144"),
+                listing(itemId="2",title="Rowlet Munch"),
+                listing(itemId="3",title="Alakazam Masaki")]
+        for mode in ("auctions","vintage"):
+            calls=[]
+            def api(url, **kwargs):
+                params=parse_qs(urlsplit(url).query)
+                q=params.get("q",[""])[0]
+                calls.append(q)
+                self.assertEqual(params["category_ids"],["183454"])
+                if q==query:
+                    raise self.too_large()
+                if q=="(gengar,munch)":
+                    return {"itemSummaries":wanted[:2]}
+                if q=="(masaki,リザードン)":
+                    return {"itemSummaries":wanted[1:]}
+                self.fail(f"unexpected search {q}")
+            with patch.object(monitor,"query_plan",return_value=[(query,"shared")]), patch.object(monitor,"request_json",side_effect=api):
+                items,complete=monitor.scan("token",self.config,NOW,mode,NOW-dt.timedelta(minutes=30))
+            self.assertTrue(complete)
+            self.assertEqual({i["itemId"] for i in items},{"1","2","3"})
+            self.assertEqual(calls,[query,"(gengar,munch)","(masaki,リザードン)"])
+
+    def test_oversized_single_targeted_keyword_category_fallback(self):
+        queries=[("pokemon",None),("リザードン","shared"),("masaki","shared")]
+        calls=[]
+        def api(url, **kwargs):
+            params=parse_qs(urlsplit(url).query)
+            q=params.get("q",[None])[0]
+            calls.append(q)
+            if q=="pokemon":
+                return {"itemSummaries":[listing()]}
+            if q=="リザードン":
+                raise self.too_large()
+            self.assertIsNone(q)  # category-only recovery covers later searches
+            self.assertEqual(params["category_ids"],["183454"])
+            return {"itemSummaries":[listing(),listing(itemId="2",title="Gengar Masaki"),
+                                     listing(itemId="3",title="Pokemon Arbok Skyridge 1/144")]}
+        with patch.object(monitor,"query_plan",return_value=queries), patch.object(monitor,"request_json",side_effect=api):
+            items,complete=monitor.scan("token",self.config,NOW,"auctions")
+        self.assertTrue(complete)
+        self.assertEqual({i["itemId"] for i in items},{"1","2"})
+        self.assertEqual(calls,["pokemon","リザードン",None])
+
+    def test_result_limit_splits_time_and_deduplicates(self):
+        first=NOW-dt.timedelta(minutes=30)
+        midpoint=first+dt.timedelta(minutes=15)
+        calls=[]
+        def api(url, **kwargs):
+            params=parse_qs(urlsplit(url).query)
+            filters=params["filter"][0]
+            calls.append(filters)
+            date_range=f"itemStartDate:[{monitor.utc_string(first)}..{monitor.utc_string(NOW)}]"
+            if date_range in filters:
+                return {"itemSummaries":[listing(),listing(itemId="2")],"total":10000}
+            if f"{monitor.utc_string(first)}..{monitor.utc_string(midpoint)}" in filters:
+                return {"itemSummaries":[listing()]}
+            if f"{monitor.utc_string(midpoint)}..{monitor.utc_string(NOW)}" in filters:
+                return {"itemSummaries":[listing(itemId="2")]}
+            self.fail(f"unexpected date filter {filters}")
+        with patch.object(monitor,"query_plan",return_value=[("pokemon",None)]), patch.object(monitor,"PAGE_SIZE",2), patch.object(monitor,"request_json",side_effect=api):
+            items,complete=monitor.scan("token",self.config,NOW,"vintage",first)
+        self.assertTrue(complete)
+        self.assertEqual({i["itemId"] for i in items},{"1","2"})
+        self.assertEqual(len(calls),3)
+
+    def test_other_http_errors_not_silenced(self):
+        error=monitor.EbayHTTPError(401,"api.ebay.com","Unauthorized")
+        with patch.object(monitor,"request_json",side_effect=error):
+            with self.assertRaises(monitor.EbayHTTPError):
+                monitor.scan("token",self.config,NOW,"auctions")
+
+    def test_unrecoverable_result_size_keeps_successes_and_reports_incomplete(self):
+        queries=[("gengar","shared"),("munch","shared"),("masaki","shared")]
+        def api(url, **kwargs):
+            params=parse_qs(urlsplit(url).query)
+            q=params.get("q",[None])[0]
+            if q in (None,"munch"):
+                raise self.too_large()
+            return {"itemSummaries":[listing(itemId=q,title="Gengar Masaki")]}
+        with patch.object(monitor,"query_plan",return_value=queries), patch.object(monitor,"request_json",side_effect=api), patch.object(monitor,"MAX_DATE_SPLITS",0):
+            items,complete=monitor.scan("token",self.config,NOW,"auctions")
+        self.assertFalse(complete)
+        self.assertEqual({i["itemId"] for i in items},{"gengar","masaki"})
+
+    def test_partial_auction_delivery_and_vintage_watermark(self):
+        old=(NOW-dt.timedelta(minutes=30)).isoformat()
+        state={"seen":{},"vintage_last_success":old}
+        with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ",{"DISCORD_WEBHOOK_VINTAGE":"test"}), patch.object(monitor,"scan",return_value=([listing()],False)), patch.object(monitor,"discord") as send:
+            path=Path(folder)/"seen.json"
+            with self.assertRaisesRegex(RuntimeError,"Auction search incomplete"):
+                monitor.run_auctions("token",self.config,NOW,state,path,"test")
+            self.assertEqual(set(monitor.load_state(path)["seen"]),{"1"})
+            with self.assertRaisesRegex(RuntimeError,"Vintage catch-up incomplete"):
+                monitor.run_vintage("token",self.config,NOW,state,path)
+            saved=monitor.load_state(path)
+            self.assertEqual(saved["vintage_last_success"],old)
+            self.assertEqual(set(saved["vintage_seen"]),{"1"})
+            self.assertEqual(send.call_count,2)
 
 if __name__ == '__main__':
     unittest.main()

@@ -19,6 +19,20 @@ ROOT = Path(__file__).resolve().parent
 UTC = dt.timezone.utc
 
 
+class EbayHTTPError(RuntimeError):
+    def __init__(self, status, host, details):
+        self.status = status
+        try:
+            self.error_ids = {str(error.get("errorId")) for error in json.loads(details).get("errors", [])}
+        except (ValueError, TypeError, AttributeError):
+            self.error_ids = set()
+        super().__init__(f"HTTP {status} from {host}: {details[:1000]}")
+
+    @property
+    def result_too_large(self):
+        return self.status == 400 and "12023" in self.error_ids
+
+
 def request_json(url, *, method='GET', headers=None, data=None):
     req = urllib.request.Request(url, method=method, headers=headers or {}, data=data)
     try:
@@ -26,8 +40,8 @@ def request_json(url, *, method='GET', headers=None, data=None):
             body = response.read()
             return json.loads(body) if body else {}
     except urllib.error.HTTPError as exc:
-        details = exc.read(1000).decode('utf-8', errors='replace')
-        raise RuntimeError(f'HTTP {exc.code} from {urllib.parse.urlsplit(url).netloc}: {details}') from None
+        details = exc.read(8192).decode('utf-8', errors='replace')
+        raise EbayHTTPError(exc.code, urllib.parse.urlsplit(url).netloc, details) from None
 
 
 def token():
@@ -64,6 +78,18 @@ VINTAGE_TRACK_FROM = dt.datetime(2027, 1, 2, 9, 0, tzinfo=UTC)
 VINTAGE_OVERLAP = dt.timedelta(minutes=10)
 PAGE_SIZE = 200
 API_LIMIT = 50  # documented Browse API maximum of 10,000 results per query
+MAX_DATE_SPLITS = 4  # bounded recovery if the API rejects even a single query
+MIN_SPLIT_WINDOW = dt.timedelta(seconds=30)
+
+
+def or_query(words):
+    return '(' + ','.join(words) + ')' if len(words) > 1 else words[0]
+
+
+def query_words(query):
+    if query and query.startswith('(') and query.endswith(')'):
+        return query[1:-1].split(',')
+    return [query] if query else []
 
 
 def query_plan(config):
@@ -72,17 +98,17 @@ def query_plan(config):
     """
     # A single broad OR query plus batched distinctive terms reduces the
     # minimum API volume at a 15-minute cadence. Local matching stays strict.
-    yield "(" + ",".join(config["searches"]) + ")", None
+    yield or_query(config["searches"]), None
     words = dict.fromkeys(word for group in rules.GROUP_SEARCH_TERMS for word in group.split())
     words.update(dict.fromkeys(("corocoro","poncho","pretend","ponchopikachu","xy-p","sm-p","play","lp","dpt-p")))
     batch = []
     for word in words:
-        if batch and len("(" + ",".join(batch + [word]) + ")") > 95:
-            yield "(" + ",".join(batch) + ")", "shared"
+        if batch and len(or_query(batch + [word]).encode("utf-8")) > 95:
+            yield or_query(batch), "shared"
             batch = []
         batch.append(word)
     if batch:
-        yield ("(" + ",".join(batch) + ")" if len(batch)>1 else batch[0]), "shared"
+        yield or_query(batch), "shared"
 
 
 def valid_item(item, config, now, mode, target):
@@ -117,32 +143,41 @@ def valid_item(item, config, now, mode, target):
 
 def scan(access_token, config, now, mode, since=None):
     if mode == "vintage":
-        filters = "buyingOptions:{FIXED_PRICE|AUCTION}," + f"itemStartDate:[{utc_string(since)}..{utc_string(now)}]"
-        sort = "newlyListed"
+        lower, upper = since, now
+        base_filter = "buyingOptions:{FIXED_PRICE|AUCTION}"
+        date_field, sort = "itemStartDate", "newlyListed"
     else:
-        horizon = now + dt.timedelta(hours=float(config["ending_within_hours"]))
-        filters = ",".join(["buyingOptions:{AUCTION}", f"bidCount:[{int(config['min_bids'])}]",
-                            f"itemEndDate:[{utc_string(now)}..{utc_string(horizon)}]"])
-        sort = "endingSoonest"
+        lower, upper = now, now + dt.timedelta(hours=float(config["ending_within_hours"]))
+        base_filter = ",".join(["buyingOptions:{AUCTION}", f"bidCount:[{int(config['min_bids'])}]"])
+        date_field, sort = "itemEndDate", "endingSoonest"
     headers = {"Authorization": f"Bearer {access_token}", "X-EBAY-C-MARKETPLACE-ID": config["marketplace"], "Accept": "application/json"}
     unique = {}
-    complete = True
-    for query,target in dict.fromkeys(query_plan(config)):
+
+    def pages(query, target, first, last):
+        """Return False on an explicit result-size rejection/cap; retain valid IDs."""
+        filters = f"{base_filter},{date_field}:[{utc_string(first)}..{utc_string(last)}]"
         visited = set()
+        label = query or "[card category]"
         for page in range(API_LIMIT):
-            params = {"q":query, "filter":filters, "sort":sort, "limit":str(PAGE_SIZE), "offset":str(page*PAGE_SIZE)}
-            # Narrow high-volume targeted terms to collectible card singles.
-            # Broad Pokémon sweep also covers vintage lots / other categories.
+            params = {"filter":filters, "sort":sort, "limit":str(PAGE_SIZE), "offset":str(page*PAGE_SIZE)}
+            if query:
+                params["q"] = query
             if target:
                 params["category_ids"] = config["card_category_id"]
             url = "https://api.ebay.com/buy/browse/v1/item_summary/search?" + urllib.parse.urlencode(params)
-            response = request_json(url, headers=headers)
+            try:
+                response = request_json(url, headers=headers)
+            except EbayHTTPError as exc:
+                if not exc.result_too_large:
+                    raise
+                print(f"WARNING: {mode}: eBay 12023 for {label!r}, page {page+1}; subdividing search")
+                return False
             items = response.get("itemSummaries") or []
             if not items:
-                break
+                return True
             signature = tuple(i.get("itemId") for i in items)
             if signature in visited:
-                raise RuntimeError(f"eBay repeated a search page for {query!r}")
+                raise RuntimeError(f"eBay repeated a search page for {label!r}")
             visited.add(signature)
             for item in items:
                 if valid_item(item,config,now,mode,target):
@@ -151,14 +186,55 @@ def scan(access_token, config, now, mode, since=None):
                         if created and not since <= parse_date(created) <= now:
                             continue
                     unique[item["itemId"]] = item
-            print(f"{mode}: {query!r}, page {page+1}: {len(items)}")
+            print(f"{mode}: {label!r}, page {page+1}: {len(items)}")
             if len(items) < PAGE_SIZE:
+                return True
+            if page == API_LIMIT-1 or int(response.get("total") or 0) >= PAGE_SIZE*API_LIMIT:
+                print(f"WARNING: {mode}: eBay result limit reached for {label!r}; subdividing search")
+                return False
+            if "total" in response and (page+1)*PAGE_SIZE >= response["total"]:
+                return True
+        return False
+
+    def recover(query, target, first, last, depth=0):
+        if pages(query, target, first, last):
+            return True
+        words = query_words(query)
+        if len(words) > 1:
+            middle = len(words)//2
+            # Run both halves, even if the first fails, to avoid losing alerts.
+            left = recover(or_query(words[:middle]), target, first, last, depth)
+            right = recover(or_query(words[middle:]), target, first, last, depth)
+            return left and right
+        # A category-only scan covers every targeted keyword under the same
+        # category and date filters. Let the caller try that once, rather than
+        # recursively requesting a keyword which the API cannot handle.
+        if target and query:
+            return False
+        # For broad and category-only scans, partition the same date interval
+        # rather than truncating results or imposing a listing cap.
+        if depth < MAX_DATE_SPLITS and last-first >= 2*MIN_SPLIT_WINDOW:
+            midpoint = first + (last-first)/2
+            left = recover(query, target, first, midpoint, depth+1)
+            right = recover(query, target, midpoint, last, depth+1)
+            return left and right
+        print(f"ERROR: {mode}: result-size recovery exhausted for {query or '[card category]'!r}: {utc_string(first)} -> {utc_string(last)}")
+        return False
+
+    complete = True
+    category_attempted = False
+    for query,target in dict.fromkeys(query_plan(config)):
+        ok = recover(query, target, lower, upper)
+        if not ok and target and not category_attempted:
+            category_attempted = True
+            print(f"WARNING: {mode}: retrying all targeted cards with the card category and date filters")
+            if recover(None, target, lower, upper):
+                print(f"{mode}: complete category sweep recovered all targeted queries")
+                # The broad sweep already ran; a complete category scan covers
+                # all remaining targeted keyword searches, with the same rules.
                 break
-            if page == API_LIMIT-1:
-                complete = False
-                print(f"WARNING: eBay result limit reached for {query!r}")
-            elif "total" in response and (page+1)*PAGE_SIZE >= response["total"]:
-                break
+        if not ok:
+            complete = False
     return list(unique.values()), complete
 
 
@@ -263,6 +339,8 @@ def run_vintage(access_token, config, now, state, path, dry_run=False):
     if dry_run:
         for item in items[:15]:
             print(f"- {item.get('title', '')}: {item.get('itemWebUrl')}")
+        if not complete:
+            raise RuntimeError("Vintage dry run incomplete (API result-size limit)")
         return
     webhook = os.environ.get('DISCORD_WEBHOOK_VINTAGE')
     if not webhook:
@@ -285,6 +363,19 @@ def run_vintage(access_token, config, now, state, path, dry_run=False):
     state['vintage_initialized'] = True
     state['vintage_last_success'] = utc_string(now)
     save_state(path, state)
+
+
+def run_auctions(access_token, config, now, state, path, webhook):
+    items, complete = scan(access_token, config, now, "auctions")
+    items = sorted(items, key=lambda i:i.get("itemEndDate",""))
+    new = [item for item in items if item["itemId"] not in state["seen"]]
+    print(f"New matching auctions: {len(new)}")
+    for item in new:
+        discord(item, webhook)
+        state["seen"][item["itemId"]] = utc_string(now)
+        save_state(path, state)
+    if not complete:
+        raise RuntimeError("Auction search incomplete; delivered matches saved, remaining searches will retry")
 
 
 def main():
@@ -318,13 +409,7 @@ def main():
     state['seen'] = {key: stamp for key, stamp in state['seen'].items() if parse_date(stamp) >= cutoff}
     failures = []
     try:
-        items = search(access_token, config, now)
-        new = [item for item in items if item["itemId"] not in state["seen"]]
-        print(f"New matching auctions: {len(new)}")
-        for item in new:
-            discord(item,webhook)
-            state["seen"][item["itemId"]] = utc_string(now)
-            save_state(path,state)
+        run_auctions(access_token, config, now, state, path, webhook)
     except Exception as exc:
         failures.append("auctions")
         print(f"ERROR: auctions: {exc}")
