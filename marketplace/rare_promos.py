@@ -7,9 +7,9 @@ import re
 from functools import lru_cache
 
 try:
-    from .favorite_cards import norm, LANG_OTHER, LANG_EN, LANG_JA
+    from .favorite_cards import norm, LANG_OTHER, LANG_EN, LANG_JA, SPECIES_RE
 except ImportError:
-    from favorite_cards import norm, LANG_OTHER, LANG_EN, LANG_JA
+    from favorite_cards import norm, LANG_OTHER, LANG_EN, LANG_JA, SPECIES_RE
 
 # All 32 Japanese PLAY prints; Daisuki exclusive and additional distributed IDs.
 PLAY_CARDS = (
@@ -77,19 +77,64 @@ RARE_PROMO_SEARCH_TERMS = (
 NOISE = re.compile(r"\b(?:proxy|fake|replica|replika|repro(?:duction)?|reprint|custom|fan[\s-]*art|orica|unofficial|metal[\s-]*card|gold[\s-]*plated|digital|online[\s-]*code|poster|affisch|art[\s-]*print|canvas|magnet|keychain|nyckelring|phone[\s-]*case|mug|plush|figur(?:e|ine|er|ines)|sticker|sleeves?|playmat|booster(?:s|pack)?|display|sealed[\s-]*(?:box|pack|deck)|world[\s-]*championships?[\s-]*(?:deck|replica)|celebrations|25th|30th|vmax|vstar|gx|swsh|sv[\s-]*p|prize[\s-]*pack|scarlet[\s-]*(?:and|&)?[\s-]*violet)\b")
 MODERN_YEAR = re.compile(r"\b(?:201[1-9]|202[0-9])\b")
 MODERN_ALLOWED = {"Illustration Contest / Art Academy", "Trophy promos", "Worlds and Staff promos"}
-PLAY_ID = re.compile(r"(?<![\w/])0*(\d{1,3})\s*(?:/|-|\s)\s*play\b")
-DAISUKI_ID = re.compile(r"(?<![\w/])0*(\d{1,3})\s*(?:/|-|\s)\s*(pcg|dpt|dp|l)[\s-]*p\b")
+# eBay's singles category contains every TCG, not just Pokémon. These
+# explicit franchise markers must never be treated as Pokémon promo releases,
+# even when a title contains a coincidental card number or search keyword.
+OTHER_TCG = re.compile(
+    r"\b(?:mtg|magic[\s:.-]*the[\s.-]*gathering|magic[\s:.-]*gathering|magic[\s-]*(?:tcg|cards?|die[\s-]*zusammenkunft)"
+    r"|yu[\s-]*gi[\s-]*oh|ygo|duel[\s-]*monsters|lorcana|digimon|one[\s-]*piece|dragon[\s-]*ball"
+    r"|flesh[\s-]*(?:and|&)[\s-]*blood|fab[\s-]*tcg|weiss[\s-]*schwarz|weiß[\s-]*schwarz"
+    r"|cardfight[\s!-]*vanguard|battle[\s-]*spirits[\s-]*saga|star[\s-]*wars[\s-]*(?:unlimited|destiny|tcg)"
+    r"|final[\s-]*fantasy[\s-]*(?:tcg|trading[\s-]*card|card[\s-]*game)|force[\s-]*of[\s-]*will"
+    r"|altered[\s-]*tcg|union[\s-]*arena|shadowverse|hololive[\s-]*ocg|wixoss|duel[\s-]*masters"
+    r"|grand[\s-]*archive|sorcery[\s-]*contested[\s-]*realm|gundam[\s-]*card[\s-]*game"
+    r"|star[\s-]*trek[\s-]*(?:ccg|tcg)|disney[\s-]*lorcana|wwe|royal[\s-]*rumble)\b"
+    r"|" + "|".join(re.escape(norm(name)) for name in (
+        "遊戯王","デジモンカード","ワンピースカード","マジック：ザ・ギャザリング"))
+)
+# Slash/hyphen-separated PLAY IDs are distinctive. A plain number followed by
+# the English word "play" is ambiguous (e.g. "BBD-29 Play of the Game").
+# Never take a trailing fragment of a different alphanumeric card code.
+PLAY_ID = re.compile(r"(?<![\w/-])0*(\d{1,3})(\s*/\s*|\s*-\s*|\s+)play\b(?![\s-]+of[\s-]+the[\s-]+game\b)")
+# "LP" without a slash/hyphen is also a common condition abbreviation
+# (lightly played). Only accept a loose version in an explicit Club context.
+DAISUKI_ID = re.compile(r"(?<![\w/-])0*(\d{1,3})(\s*/\s*|\s*-\s*|\s+)((?:pcg|dpt|dp|l)[\s-]*p)\b")
+PLAY_CONTEXT = re.compile(
+    r"\bpokemon(?:[- ]?(?:kort(?:en|et)?|kart(?:e|en)|cards?))?\b|ポケモン|ホケモン"
+    r"|\bplayers?[\s'-]*club\b|\b(?:regice|regirock|registeel|plusle|minun|jirachi|kyogre|groudon"
+    r"|moltres|articuno|zapdos|vaporeon|jolteon|flareon|aquana|blitza|flamara|arktos|lavados"
+    r"|master[\s-]*ball|cyclone[\s-]*energy|boost[\s-]*energy|warp[\s-]*energy)\b"
+    r"|" + "|".join(re.escape(norm(name)) for name in (
+        "レジアイス","レジロック","レジスチル","プラスル","マイナン","ジラーチ","カイオーガ","グラードン",
+        "ファイヤー","フリーザー","サンダー","シャワーズ","サンダース","ブースター","マスターボール"))
+)
+
+def other_tcg(title):
+    return bool(OTHER_TCG.search(norm(title or "")))
+
+def play_context(t):
+    return bool(PLAY_CONTEXT.search(t) or any(rx.search(t) for rx in SPECIES_RE.values()))
 
 @lru_cache(maxsize=16384)
 def rare_promo_decision(title):
     """True for watched releases, False for explicit invalid claims, None otherwise."""
     t = norm(title or "")
+    if OTHER_TCG.search(t):
+        return False
     series = {name for name,rx in RULES.items() if rx.search(t)}
     play = PLAY_ID.search(t)
+    if play and not ("/" in play[2] or "-" in play[2] or play_context(t)):
+        play = None
     daisuki = DAISUKI_ID.search(t)
+    # A slash or the printed hyphenated suffix supports number-only listings.
+    # Unpunctuated condition shorthand must not identify a Club promo by itself.
+    if daisuki and not ("/" in daisuki[2] or "-" in daisuki[2] or "-" in daisuki[3]
+                        or "Daisuki Club" in series):
+        daisuki = None
+    suffix = re.sub(r"[\s-]+", "", daisuki[3]) if daisuki else ""
     daisuki_match = bool(daisuki and int(daisuki[1]) in
-                         next((ids for suffix,ids in DAISUKI_IDS.items()
-                               if norm(suffix).replace("-", "") == daisuki[2]+"p"), ()))
+                         next((ids for key,ids in DAISUKI_IDS.items()
+                               if norm(key).replace("-", "") == suffix), ()))
     if not (series or play or daisuki_match):
         return None
     if NOISE.search(t) or (LANG_OTHER.search(t) and not (LANG_EN.search(t) or LANG_JA.search(t))):

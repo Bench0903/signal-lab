@@ -187,5 +187,24 @@ class MonitorTests(unittest.TestCase):
             self.assertEqual(set(saved["vintage_seen"]),{"1"})
             self.assertEqual(send.call_count,2)
 
+    def test_other_tcgs_and_play_keyword_collision(self):
+        bad=("BBD-29 Play of the Game EN EX Foil Magic: The Gathering",
+             "BBD-29 Play of the Game EN EX Foil", "29 Play of the Game Foil",
+             "019 LP", "MTG 029/PLAY", "Yu-Gi-Oh Gold Star Pikachu",
+             "Lorcana Victory Cup 2012", "One Piece Munch 290/SM-P")
+        for mode in ("auctions","vintage"):
+            for target in (None,"shared"):
+                for title in bad:
+                    with self.subTest(title=title,mode=mode,target=target):
+                        self.assertFalse(monitor.valid_item(listing(title=title),self.config,NOW,mode,target))
+                for title in ("029/PLAY","Rayquaza ex 029 PLAY Japanese","044/L-P Japanese",
+                              "Alakazam Masaki","Pikachu Munch 288/SM-P","Gengar Skyridge 10/144",
+                              "Trade Please","Mysterious Pearl","Victory Cup 2012"):
+                    with self.subTest(title=title,mode=mode,target=target):
+                        self.assertTrue(monitor.valid_item(listing(title=title),self.config,NOW,mode,target))
+        # New listings intentionally still have no minimum price.
+        self.assertTrue(monitor.valid_item(listing(title="Regice ex 001/PLAY",
+                        currentBidPrice={"value":"3.99","currency":"EUR"}),self.config,NOW,"vintage","shared"))
+
 if __name__ == '__main__':
     unittest.main()

@@ -6,10 +6,10 @@ import xml.etree.ElementTree as ET
 from functools import lru_cache
 try:
     from .favorite_cards import FAVORITE_SEARCH_TERMS, favorite_set_decision, favorite_release_reference, LANG_OTHER, LANG_EN, LANG_JA, NON_HOLO
-    from .rare_promos import RARE_PROMO_SEARCH_TERMS, rare_promo_decision, rare_release_reference
+    from .rare_promos import RARE_PROMO_SEARCH_TERMS, rare_promo_decision, rare_release_reference, other_tcg
 except ImportError:  # direct script / standalone unittest invocation
     from favorite_cards import FAVORITE_SEARCH_TERMS, favorite_set_decision, favorite_release_reference, LANG_OTHER, LANG_EN, LANG_JA, NON_HOLO
-    from rare_promos import RARE_PROMO_SEARCH_TERMS, rare_promo_decision, rare_release_reference
+    from rare_promos import RARE_PROMO_SEARCH_TERMS, rare_promo_decision, rare_release_reference, other_tcg
 
 STATE = Path("marketplace/tradera-state.json")
 KEYS = ["TRADERA_APP_ID", "TRADERA_APP_KEY", "DISCORD_WEBHOOK_TRADERA_VINTAGE", "DISCORD_WEBHOOK_TRADERA_AUCTIONS"]
@@ -281,6 +281,7 @@ def art_promo_hint(title):
                 or any(full.search(s) for full, _, _ in munch_number_patterns()))
 
 def targeted_query_matches(query, title):
+    if other_tcg(title): return False
     if query in COROCORO_SEARCH_TERMS:
         return corocoro_mew(title)
     if query in PONCHO_SEARCH_TERMS:
@@ -296,6 +297,7 @@ def targeted_query_matches(query, title):
 def targeted_vintage(title):
     """Match original grails even when sellers omit Gold Star, holo or vintage."""
     s = normalize(title)
+    if other_tcg(s): return False
     if MODERN_REPRINT.search(s):
         return False
     if corocoro_mew(s) or original_poncho_pikachu(s) or original_art_promos(s) or favorite_set_decision(s) is True or rare_promo_decision(s) is True:
@@ -439,6 +441,7 @@ def collection_intent(title):
 
 def vintage_collection(title):
     s = normalize(title)
+    if other_tcg(s): return False
     if not collection_intent(s) or EMPTY_COLLECTION.search(s) or SEALED_HINT.search(s):
         return False
     # A binder/album itself is not a collection; look for actual cards in it.
@@ -556,6 +559,7 @@ def vintage_cutoff(state):
 def eligible_title(title, mode, pokemon_category=False):
     """Shared title policy for Tradera and eBay (platform-independent)."""
     title=normalize(title or "")
+    if other_tcg(title): return False
     is_corocoro_mew = corocoro_mew(title)
     is_poncho = original_poncho_pikachu(title)
     rare = rare_promo_decision(title)
