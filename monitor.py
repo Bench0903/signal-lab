@@ -13,6 +13,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from marketplace import tradera as rules
+
 ROOT = Path(__file__).resolve().parent
 UTC = dt.timezone.utc
 
@@ -52,94 +54,136 @@ def load_config():
     assert isinstance(config['searches'], list) and config['searches'], 'searches must not be empty'
     assert int(config['min_bids']) >= 1
     assert 0 < float(config['ending_within_hours']) <= 168
-    assert 1 <= int(config['max_pages_per_search']) <= 20
+    assert config["card_category_id"] and isinstance(config["allowed_countries"], list)
     return config
 
 
-def search(access_token, config, now):
-    horizon = now + dt.timedelta(hours=float(config['ending_within_hours']))
-    filters = ','.join([
-        'buyingOptions:{AUCTION}',
-        f"bidCount:[{int(config['min_bids'])}]",
-        f'itemEndDate:[{utc_string(now)}..{utc_string(horizon)}]',
-    ])
-    headers = {'Authorization': f'Bearer {access_token}', 'X-EBAY-C-MARKETPLACE-ID': config['marketplace'], 'Accept': 'application/json'}
+# Retain the old ID history, but do not replay weeks of historical stock when
+# the newly scheduled monitor goes live. Subsequent scans catch up normally.
+VINTAGE_TRACK_FROM = dt.datetime(2027, 1, 2, 9, 0, tzinfo=UTC)
+VINTAGE_OVERLAP = dt.timedelta(minutes=10)
+PAGE_SIZE = 200
+API_LIMIT = 50  # documented Browse API maximum of 10,000 results per query
+
+
+def query_plan(config):
+    """Reuse Tradera's targeted search groups with eBay's OR query syntax.
+    Group terms are locally validated; broad searches still require Pokémon context.
+    """
+    # A single broad OR query plus batched distinctive terms reduces the
+    # minimum API volume at a 15-minute cadence. Local matching stays strict.
+    yield "(" + ",".join(config["searches"]) + ")", None
+    words = dict.fromkeys(word for group in rules.GROUP_SEARCH_TERMS for word in group.split())
+    words.update(dict.fromkeys(("corocoro","poncho","pretend","ponchopikachu","xy-p","sm-p","play","lp","dpt-p")))
+    batch = []
+    for word in words:
+        if batch and len("(" + ",".join(batch + [word]) + ")") > 95:
+            yield "(" + ",".join(batch) + ")", "shared"
+            batch = []
+        batch.append(word)
+    if batch:
+        yield ("(" + ",".join(batch) + ")" if len(batch)>1 else batch[0]), "shared"
+
+
+def valid_item(item, config, now, mode, target):
+    if not item.get("itemId") or not item.get("itemWebUrl"):
+        return False
+    country = ((item.get("itemLocation") or {}).get("country") or "").upper()
+    if country not in config["allowed_countries"]:
+        return False
+    title = item.get("title") or ""
+    if target == "shared" and not rules.targeted_vintage(title):
+        return False
+    if not rules.eligible_title(title, mode):
+        return False
+    ending = item.get("itemEndDate")
+    if ending and parse_date(ending) <= now:
+        return False
+    if mode == "vintage":
+        return bool(set(item.get("buyingOptions", [])) & {"AUCTION","FIXED_PRICE","BEST_OFFER"})
+    if "AUCTION" not in item.get("buyingOptions", []) or not ending:
+        return False
+    if not now < parse_date(ending) <= now + dt.timedelta(hours=float(config["ending_within_hours"])):
+        return False
+    if int(item.get("bidCount") or 0) < int(config["min_bids"]):
+        return False
+    # Match Tradera: actual current bid, not the Buy It Now / opening price.
+    price = item.get("currentBidPrice") or {}
+    if price.get("currency") != "EUR" or not price.get("value"):
+        return False
+    value = float(price["value"])
+    return value >= float(config["min_price"]) and (config.get("max_price") is None or value <= float(config["max_price"]))
+
+
+def scan(access_token, config, now, mode, since=None):
+    if mode == "vintage":
+        filters = "buyingOptions:{FIXED_PRICE|AUCTION}," + f"itemStartDate:[{utc_string(since)}..{utc_string(now)}]"
+        sort = "newlyListed"
+    else:
+        horizon = now + dt.timedelta(hours=float(config["ending_within_hours"]))
+        filters = ",".join(["buyingOptions:{AUCTION}", f"bidCount:[{int(config['min_bids'])}]",
+                            f"itemEndDate:[{utc_string(now)}..{utc_string(horizon)}]"])
+        sort = "endingSoonest"
+    headers = {"Authorization": f"Bearer {access_token}", "X-EBAY-C-MARKETPLACE-ID": config["marketplace"], "Accept": "application/json"}
     unique = {}
-    for term in config['searches']:
-        for page in range(int(config['max_pages_per_search'])):
-            params = {'q': term, 'filter': filters, 'sort': 'endingSoonest', 'limit': '200', 'offset': str(page * 200)}
-            url = 'https://api.ebay.com/buy/browse/v1/item_summary/search?' + urllib.parse.urlencode(params)
-            data = request_json(url, headers=headers)
-            items = data.get('itemSummaries', [])
-            for item in items:
-                if not item.get('itemId') or not item.get('itemWebUrl'):
-                    continue
-                if 'AUCTION' not in item.get('buyingOptions', []):
-                    continue
-                if int(item.get('bidCount', 0)) < int(config['min_bids']):
-                    continue
-                # EU-only: exclude UK and all non-EU locations
-                location = item.get("itemLocation") or {}
-                country = (location.get("country") or "").upper()
-
-                allowed = config.get("allowed_countries", [])
-
-                if country not in allowed:
-                    continue
-                end = item.get('itemEndDate')
-                if not end or not now < parse_date(end) <= horizon:
-                    continue
-                price = item.get('currentBidPrice') or {}
-                if config.get('min_price') is not None:
-                    if price.get('currency') != 'EUR' or float(price.get('value', 0)) < float(config['min_price']):
-                        continue
-                if config.get('max_price') is not None:
-                    if price.get('currency') != 'EUR' or float(price.get('value', float('inf'))) > float(config['max_price']):
-                        continue
-                unique[item['itemId']] = item
-            if len(items) < 200:
+    complete = True
+    for query,target in dict.fromkeys(query_plan(config)):
+        visited = set()
+        for page in range(API_LIMIT):
+            params = {"q":query, "filter":filters, "sort":sort, "limit":str(PAGE_SIZE), "offset":str(page*PAGE_SIZE)}
+            # Narrow high-volume targeted terms to collectible card singles.
+            # Broad Pokémon sweep also covers vintage lots / other categories.
+            if target:
+                params["category_ids"] = config["card_category_id"]
+            url = "https://api.ebay.com/buy/browse/v1/item_summary/search?" + urllib.parse.urlencode(params)
+            response = request_json(url, headers=headers)
+            items = response.get("itemSummaries") or []
+            if not items:
                 break
-    return sorted(unique.values(), key=lambda i: i.get('itemEndDate', ''))
+            signature = tuple(i.get("itemId") for i in items)
+            if signature in visited:
+                raise RuntimeError(f"eBay repeated a search page for {query!r}")
+            visited.add(signature)
+            for item in items:
+                if valid_item(item,config,now,mode,target):
+                    if mode == "vintage":
+                        created = item.get("itemCreationDate") or item.get("itemOriginDate")
+                        if created and not since <= parse_date(created) <= now:
+                            continue
+                    unique[item["itemId"]] = item
+            print(f"{mode}: {query!r}, page {page+1}: {len(items)}")
+            if len(items) < PAGE_SIZE:
+                break
+            if page == API_LIMIT-1:
+                complete = False
+                print(f"WARNING: eBay result limit reached for {query!r}")
+            elif "total" in response and (page+1)*PAGE_SIZE >= response["total"]:
+                break
+    return list(unique.values()), complete
+
+
+def search(access_token, config, now):
+    items, complete = scan(access_token,config,now,"auctions")
+    if not complete:
+        raise RuntimeError("Auction search incomplete (API result limit)")
+    return sorted(items,key=lambda i:i.get("itemEndDate",""))
 
 
 def search_vintage(access_token, config, now, since=None):
-    vintage = config['vintage']
-    since = since or now - dt.timedelta(minutes=vintage['initial_lookback_minutes'])
-    date_filter = f'itemStartDate:[{utc_string(since)}..{utc_string(now)}]'
-    headers = {'Authorization': f'Bearer {access_token}', 'X-EBAY-C-MARKETPLACE-ID': config['marketplace'], 'Accept': 'application/json'}
-    unique = {}
-    complete = True
-    for term in vintage['searches']:
-        for page in range(50):  # Browse API allows up to 10,000 results per query.
-            params = {'q': term, 'filter': 'buyingOptions:{FIXED_PRICE|AUCTION},' + date_filter, 'sort': 'newlyListed', 'limit': '200', 'offset': str(page * 200)}
-            url = 'https://api.ebay.com/buy/browse/v1/item_summary/search?' + urllib.parse.urlencode(params)
-            response = request_json(url, headers=headers)
-            items = response.get('itemSummaries', [])
-            for item in items:
-                if not item.get('itemId') or not item.get('itemWebUrl'):
-                    continue
-                country = ((item.get('itemLocation') or {}).get('country') or '').upper()
-                if country not in config['allowed_countries']:
-                    continue
-                title = item.get('title', '').lower()
-                # Strict title filter for the three e-Reader holo searches.
-                if re.search(r'\b(?:expedition|aquapolis|skyridge)\b', term, re.I):
-                    if not re.search(r'\b(?:holo|holofoil|holographic)\b', title):
-                        continue
-                    if re.search(r'\b(?:non[\s-]*holo|no[\s-]*holo|not[\s-]*holo|reverse|rev[\s.-]*holo)\b', title):
-                        continue
-                if any(re.search(r'\b' + re.escape(word) + r'\b', title) for word in vintage['exclude_words']):
-                    continue
-                unique[item['itemId']] = item
-            print(f'Vintage query {term}: page {page + 1}, {len(items)} results')
-            if len(items) < 200:
-                break
-            # The API restricts the result set to the catch-up interval; do not
-            # stop early just because a page has already-notified IDs.
-            if page == 49:
-                complete = False
-                print(f'WARNING: eBay result limit reached for {term}; catch-up cursor will not advance')
-    return list(unique.values()), complete
+    return scan(access_token,config,now,"vintage",since or max(VINTAGE_TRACK_FROM,now-dt.timedelta(minutes=config["vintage"]["initial_lookback_minutes"])))
+
+
+def seller_label(item):
+    seller = item.get("seller") or {}
+    count, percent = seller.get("feedbackScore"), seller.get("feedbackPercentage")
+    try:
+        count, percent = int(count), float(percent)
+        if count < 0 or not 0 <= percent <= 100:
+            raise ValueError()
+    except (ValueError,TypeError):
+        return "⚠️ Verkäuferbewertungen nicht verfügbar"
+    return f"{percent:.1f}% positiv · {count} Bewertungspunkte"
+
 
 def load_state(path):
     if not path.exists():
@@ -158,32 +202,38 @@ def save_state(path, state):
 
 
 def discord(item, url, vintage=False):
-    price = item.get('currentBidPrice') or item.get('price') or {}
-    end = parse_date(item['itemEndDate']) if item.get('itemEndDate') else None
-    minutes = max(0, int((end - dt.datetime.now(UTC)).total_seconds() / 60)) if end else 0
-    image = item.get('image') or {}
+    price = item.get("currentBidPrice") or item.get("price") or {}
+    end = parse_date(item["itemEndDate"]) if item.get("itemEndDate") else None
+    image = item.get("image") or {}
+    auction = "AUCTION" in item.get("buyingOptions", []) or not vintage
+    collection = rules.vintage_collection(item.get("title") or "")
+    mode = "VINTAGE WATCH" if vintage else "AUCTION WATCH"
+    if collection:
+        mode = "📚 VINTAGE COLLECTION" + (" / AUCTION" if not vintage else "")
+    stamp = int(end.timestamp()) if end else None
     embed = {
-        'title': str(item.get('title', 'eBay-Auktion'))[:256],
-        'url': item['itemWebUrl'],
-        'color': 0x3B82F6,
-        'fields': [
-            {'name': 'Aktuelles Gebot', 'value': f"{price.get('value', '?')} {price.get('currency', '')}", 'inline': True},
-            {'name': 'Gebote', 'value': str(item.get('bidCount', '?')), 'inline': True},
-            {'name': 'Restlaufzeit', 'value': f'{minutes} Min.', 'inline': True},
-            {'name': 'Ende (UTC)', 'value': end.strftime('%d.%m.%Y %H:%M') if end else '?', 'inline': True},
+        "author": {"name": f"EBAY / {mode}"},
+        "title": str(item.get("title", "Pokémon"))[:256],
+        "url": item["itemWebUrl"],
+        "color": 0x7C64B8 if collection else (0xC69B55 if vintage else 0x348C82),
+        "fields": [
+            {"name": "💰 Aktuelles Gebot" if auction else "💰 Sofortkauf",
+             "value": f"**{price.get('value','?')} {price.get('currency','')}**", "inline": True},
+            {"name": "🔨 Gebote" if auction else "🏷️ Angebotsart",
+             "value": str(item.get("bidCount","Unbekannt")) if auction else "Festpreis", "inline": True},
+            {"name": "⏳ Endet", "value": f"<t:{stamp}:R>\n<t:{stamp}:f>" if stamp else "Offen / nicht verfügbar", "inline": False},
+            {"name": "👤 Verkäufer", "value": seller_label(item), "inline": False},
+            {"name": "📍 Standort", "value": (item.get("itemLocation") or {}).get("country","?"), "inline": True},
+            {"name": "🔗 Angebot", "value": f"[Auf eBay ansehen]({item['itemWebUrl']})", "inline": False},
         ],
-        'footer': {'text': 'eBay Pokémon Auction Monitor'},
+        "footer": {"text":"Pokémon Marketplace Monitor • ohne Versand und Gebühren"}
     }
-    if vintage:
-        embed['color'] = 0x8B5CF6
-        embed['footer'] = {'text': 'eBay Vintage PSA Monitor'}
-        embed['fields'] = [
-            {'name': 'Preis', 'value': f"{price.get('value', '?')} {price.get('currency', '')}", 'inline': True},
-            {'name': 'Artikelstandort', 'value': (item.get('itemLocation') or {}).get('country', '?'), 'inline': True},
-            {'name': 'Angebotstyp', 'value': ' / '.join(item.get('buyingOptions', [])) or '?', 'inline': True},
-        ]
-    if image.get('imageUrl', '').startswith('https://'):
-        embed['thumbnail'] = {'url': image['imageUrl']}
+    created = item.get("itemCreationDate") or item.get("itemOriginDate")
+    if vintage and created:
+        started = int(parse_date(created).timestamp())
+        embed["fields"].insert(2,{"name":"🆕 Eingestellt","value":f"<t:{started}:R>\n<t:{started}:f>","inline":False})
+    if image.get("imageUrl","").startswith("https://"):
+        embed["image"] = {"url":image["imageUrl"]}
     payload = json.dumps({'embeds': [embed], 'allowed_mentions': {'parse': []}}).encode()
     for attempt in range(4):
         req = urllib.request.Request(url, data=payload, method='POST', headers={'Content-Type': 'application/json', 'User-Agent': 'PokemonAuctionMonitor/1.0'})
@@ -206,7 +256,7 @@ def discord(item, url, vintage=False):
 
 def run_vintage(access_token, config, now, state, path, dry_run=False):
     last = state.get('vintage_last_success')
-    since = parse_date(last) - dt.timedelta(minutes=30) if last else now - dt.timedelta(minutes=config['vintage']['initial_lookback_minutes'])
+    since = max(VINTAGE_TRACK_FROM, parse_date(last) - VINTAGE_OVERLAP) if last else max(VINTAGE_TRACK_FROM, now - dt.timedelta(minutes=config['vintage']['initial_lookback_minutes']))
     print(f'Vintage scan window: {utc_string(since)} -> {utc_string(now)}')
     items, complete = search_vintage(access_token, config, now, since)
     print(f'Vintage matching listings: {len(items)}')
@@ -248,34 +298,43 @@ def main():
         webhook = os.environ['DISCORD_WEBHOOK_URL']
         discord({'title': '✅ Pokémon Monitor – Discord-Verbindung erfolgreich', 'itemId': 'test', 'itemWebUrl': 'https://www.ebay.de/', 'itemEndDate': utc_string(dt.datetime.now(UTC) + dt.timedelta(hours=1)), 'bidCount': 1}, webhook)
         if os.environ.get('DISCORD_WEBHOOK_VINTAGE'):
-            discord({'title': 'Vintage PSA – Discord test', 'itemWebUrl': 'https://www.ebay.de/'}, os.environ['DISCORD_WEBHOOK_VINTAGE'], vintage=True)
+            discord({'title': 'Vintage – Discord test', 'itemWebUrl': 'https://www.ebay.de/'}, os.environ['DISCORD_WEBHOOK_VINTAGE'], vintage=True)
         print('Discord test successful')
         return
     access_token = token()
     now = dt.datetime.now(UTC)
-    items = search(access_token, config, now)
-    print(f'eBay API OK. Matching auctions: {len(items)}')
-    if args.test_ebay or args.dry_run:
-        for item in items[:15]:
-            print(f"- {item.get('title', '')}: {item.get('itemWebUrl')}")
-        run_vintage(access_token, config, now, {}, None, dry_run=True)
-        return
-    webhook = os.environ['DISCORD_WEBHOOK_URL']
     path = ROOT / 'data' / 'seen.json'
     state = load_state(path)
+    if args.test_ebay or args.dry_run:
+        items = search(access_token, config, now)
+        print(f'eBay API OK. Matching auctions: {len(items)}')
+        for item in items[:15]:
+            print(f"- {item.get('title', '')}: {item.get('itemWebUrl')}")
+        run_vintage(access_token, config, now, state, None, dry_run=True)
+        return
+    webhook = os.environ['DISCORD_WEBHOOK_URL']
     # Keep entries for 30 days, so repeated searches won't re-alert during a listing's lifetime.
     cutoff = now - dt.timedelta(days=30)
     state['seen'] = {key: stamp for key, stamp in state['seen'].items() if parse_date(stamp) >= cutoff}
-    new = [item for item in items if item['itemId'] not in state['seen']]
-    print(f'New matching auctions: {len(new)}')
-    # Mark each item only AFTER successful delivery. Save immediately for partial-failure recovery.
-    for item in new:
-        discord(item, webhook)
-        state['seen'][item['itemId']] = utc_string(now)
-        save_state(path, state)
-        print(f"Notified: {item['itemId']}")
-    save_state(path, state)
-    run_vintage(access_token, config, now, state, path)
+    failures = []
+    try:
+        items = search(access_token, config, now)
+        new = [item for item in items if item["itemId"] not in state["seen"]]
+        print(f"New matching auctions: {len(new)}")
+        for item in new:
+            discord(item,webhook)
+            state["seen"][item["itemId"]] = utc_string(now)
+            save_state(path,state)
+    except Exception as exc:
+        failures.append("auctions")
+        print(f"ERROR: auctions: {exc}")
+    try:
+        run_vintage(access_token, config, now, state, path)
+    except Exception as exc:
+        failures.append("vintage")
+        print(f"ERROR: vintage: {exc}")
+    if failures:
+        raise RuntimeError("Failed scans: " + ", ".join(failures))
 
 
 if __name__ == '__main__':

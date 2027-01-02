@@ -1,5 +1,7 @@
 name: eBay Pokemon Auction Monitor
 on:
+  schedule:
+    - cron: '2,17,32,47 * * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -31,6 +33,10 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: Test shared rules
+        run: |
+          python3 -m unittest discover -s marketplace -p "test_*.py" -q
+          python3 -m unittest discover -s tests -v
       - name: Run monitor
         env:
           EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}

@@ -3,8 +3,10 @@
 Read-only Tradera REST v4 integration. Uses Tradera's official API, **not** screen scraping, and never bids.
 
 ## What it checks
-- `vintage`: new Pokémon listings matching 1998–2010 / vintage keywords, no price floor. Initial run records a baseline instead of sending historical alerts.
+- `vintage`: new Pokémon listings matching the shared favorite-card and rare-promo rules, no price floor. A persistent successful-scan cursor with a 10-minute overlap avoids historical-stock alerts.
 - `auctions`: Pokémon auctions ending within 12 hours with **at least one bid and an existing bid of at least €50**, converted to SEK with the ECB daily reference rate. Matching auctions are alerted once; listings crossing the threshold in a later scan can still alert.
+
+The shared [rare-promo watchlist](RARE_PROMOS.md) is active on both platforms. Seller ratings are displayed, not used as exclusion thresholds.
 
 Each filter posts to its own Discord webhook. Results include Tradera listing URLs, current price, bid count and relative end time. The scan repeats every 15 minutes via `.github/workflows/tradera-monitor.yml`, with pagination and persistent ID state.
 
@@ -28,6 +30,6 @@ The Tradera [AI Marketplace](https://github.com/tradera/ai-marketplace) supplies
 
 ## Constraints
 - Keyword matching uses titles. Some older cards lacking a vintage keyword or set/year in the title may be missed; broadening categories or search terms can improve recall after viewing live results.
-- New listings are found by checking newest results. Searches cap at 12 pages per query per run and stop early if a full new-listings page was previously scanned; logs warn about page caps.
+- New listings are found by checking newest results. New listings paginate to the actual timestamp boundary. Targeted/group/category auction searches paginate until the time horizon or the end of results; other auction queries retain their existing page guard.
 - Results that appear and disappear between scans can be missed; GitHub scheduled jobs are best-effort.
 - No market value or deal alerts, and no automated bidding.

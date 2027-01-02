@@ -4,7 +4,12 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 import xml.etree.ElementTree as ET
 from functools import lru_cache
-from favorite_cards import FAVORITE_SEARCH_TERMS, favorite_set_decision, favorite_release_reference, LANG_OTHER, LANG_EN, LANG_JA, NON_HOLO
+try:
+    from .favorite_cards import FAVORITE_SEARCH_TERMS, favorite_set_decision, favorite_release_reference, LANG_OTHER, LANG_EN, LANG_JA, NON_HOLO
+    from .rare_promos import RARE_PROMO_SEARCH_TERMS, rare_promo_decision, rare_release_reference
+except ImportError:  # direct script / standalone unittest invocation
+    from favorite_cards import FAVORITE_SEARCH_TERMS, favorite_set_decision, favorite_release_reference, LANG_OTHER, LANG_EN, LANG_JA, NON_HOLO
+    from rare_promos import RARE_PROMO_SEARCH_TERMS, rare_promo_decision, rare_release_reference
 
 STATE = Path("marketplace/tradera-state.json")
 KEYS = ["TRADERA_APP_ID", "TRADERA_APP_KEY", "DISCORD_WEBHOOK_TRADERA_VINTAGE", "DISCORD_WEBHOOK_TRADERA_AUCTIONS"]
@@ -40,9 +45,9 @@ PONCHO_SEARCH_TERMS = ("pikachu poncho", "pikachu pretend", "pikachu mega tokyo"
 # A single OR query keeps the added API work small. The existing sm-p
 # search also finds Munch card numbers even when sellers omit the series name.
 PROMO_SEARCH_TERMS = ("munch masaki scream screaming skriet schrei vending ムンク マサキ 通信進化",)
-GROUP_SEARCH_TERMS = (*FAVORITE_SEARCH_TERMS, *PROMO_SEARCH_TERMS)
+GROUP_SEARCH_TERMS = (*FAVORITE_SEARCH_TERMS, *PROMO_SEARCH_TERMS, *RARE_PROMO_SEARCH_TERMS)
 VINTAGE_SEARCHES = (("", 293307), ("pokemon", 0), ("pokemonkort", 0), ("pokemonkarte", 0),
-                    *((term, 0) for term in (*COROCORO_SEARCH_TERMS, *PONCHO_SEARCH_TERMS, *GROUP_SEARCH_TERMS)))
+                    *((term, 293307 if term in RARE_PROMO_SEARCH_TERMS else 0) for term in (*COROCORO_SEARCH_TERMS, *PONCHO_SEARCH_TERMS, *GROUP_SEARCH_TERMS)))
 # The category-wide auction sweep catches number/set-only titles as well.
 # All new group queries use OR, then exact favorite-card filtering locally.
 AUCTION_SEARCH_TERMS = ("pokemon", "pokemonkort", *COROCORO_SEARCH_TERMS, *PONCHO_SEARCH_TERMS,
@@ -280,10 +285,12 @@ def targeted_query_matches(query, title):
         return corocoro_mew(title)
     if query in PONCHO_SEARCH_TERMS:
         return original_poncho_pikachu(title) or (query == "sm-p" and original_munch(title))
+    if query in RARE_PROMO_SEARCH_TERMS:
+        return rare_promo_decision(title) is True
     if query in PROMO_SEARCH_TERMS:
         return original_art_promos(title)
     if query in FAVORITE_SEARCH_TERMS:
-        return favorite_set_decision(title) is True
+        return favorite_set_decision(title) is True or rare_promo_decision(title) is True
     return True
 
 def targeted_vintage(title):
@@ -291,7 +298,7 @@ def targeted_vintage(title):
     s = normalize(title)
     if MODERN_REPRINT.search(s):
         return False
-    if corocoro_mew(s) or original_poncho_pikachu(s) or original_art_promos(s) or favorite_set_decision(s) is True:
+    if corocoro_mew(s) or original_poncho_pikachu(s) or original_art_promos(s) or favorite_set_decision(s) is True or rare_promo_decision(s) is True:
         return True
     if LUGIA_NAME.search(s):
         if not re.search(r"\b(?:non[ -]?holo|reverse)\b", s):
@@ -449,6 +456,9 @@ def vintage_collection(title):
 
 def vintage(title):
     s = normalize(title)
+    rare = rare_promo_decision(s)
+    if rare is not None:
+        return rare
     # Expedition's official name is Expedition Base Set, not the original Base Set.
     if EXCLUDED_VINTAGE_SETS.search(EXPEDITION_BASE_SET.sub("expedition", s)):
         return False
@@ -543,12 +553,14 @@ def vintage_cutoff(state):
     last = state.get("vintage_last_success")
     return max(VINTAGE_TRACK_FROM, datetime.fromisoformat(last)-VINTAGE_OVERLAP) if last else VINTAGE_TRACK_FROM
 
-def eligible(item, mode, rate, now, pokemon_category=False):
-    title=normalize(item.get("shortDescription") or "")
-    if item.get("isEnded") or end(item)<=now: return False
+def eligible_title(title, mode, pokemon_category=False):
+    """Shared title policy for Tradera and eBay (platform-independent)."""
+    title=normalize(title or "")
     is_corocoro_mew = corocoro_mew(title)
     is_poncho = original_poncho_pikachu(title)
-    is_art_promo = original_art_promos(title)
+    rare = rare_promo_decision(title)
+    if rare is False: return False
+    is_art_promo = original_art_promos(title) or rare is True
     if not is_art_promo and art_promo_hint(title): return False
     favorite = favorite_set_decision(title)
     is_favorite = favorite is True
@@ -562,7 +574,7 @@ def eligible(item, mode, rate, now, pokemon_category=False):
     is_collection = vintage_collection(title)
     # Product exclusions always win, even when a wanted Pokémon is printed on the box.
     if favorite is False and not is_collection and not is_gold_star and not is_poncho and not is_art_promo and not is_corocoro_mew: return False
-    if product_noise(title, is_gold_star, is_collection, is_favorite): return False
+    if product_noise(rare_release_reference(title) if rare is True else title, is_gold_star, is_collection, is_favorite): return False
     if collection_intent(title) and not is_collection and not is_gold_star and not is_poncho and not is_art_promo and not is_favorite: return False
     if not is_collection and not is_gold_star and not is_corocoro_mew and not is_poncho and not is_art_promo and not is_favorite and not PRIORITY_NAME.search(title): return False
     if mode=="vintage":
@@ -570,6 +582,12 @@ def eligible(item, mode, rate, now, pokemon_category=False):
         if re.search(r"\b(?:shining\s*fates|shining\s*legends|destined\s*rivals|journey\s*together)\b", title):
             return False
         return vintage(title)
+    return True
+
+def eligible(item, mode, rate, now, pokemon_category=False):
+    if item.get("isEnded") or end(item)<=now: return False
+    if not eligible_title(item.get("shortDescription") or "", mode, pokemon_category): return False
+    if mode=="vintage": return True
     return (item.get("itemType") in AUCTION and (item.get("bidCount") or 0)>=1
             and (item.get("maxBid") or 0)>=50*rate and end(item)<=now+timedelta(hours=12))
 
@@ -727,7 +745,7 @@ def main():
                 for item in search(query,mode,rate,now,previously_scanned):
                     scanned[str(item["id"])]=now.isoformat()
                     title = item.get("shortDescription") or ""
-                    if not query and favorite_set_decision(title) is not True and not original_art_promos(title):
+                    if not query and favorite_set_decision(title) is not True and not original_art_promos(title) and rare_promo_decision(title) is not True:
                         continue
                     if not targeted_query_matches(query, title):
                         continue

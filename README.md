@@ -1,70 +1,57 @@
-# eBay Pokémon Auction Monitor
+# Pokémon Marketplace Monitor — eBay & Tradera
 
-Searches eBay Germany every ~30 minutes for auctions with at least one bid ending within 2 hours. Sends Discord embeds with images, bid count, price, time remaining, and clickable eBay links. Only sends each listing once. No external Python dependencies.
+Both monitors use the same title policy, original favorite-card catalog and
+rare-promo watchlist. They send separate Discord alerts for new vintage/target
+listings and near-ending auctions. No bidding or purchasing is automated.
 
-## 1. Security first
+| Setting | eBay | Tradera |
+|---|---|---|
+| Schedule (UTC minutes) | 02, 17, 32, 47 | 07, 22, 37, 52 |
+| Auctions | At least 1 bid, current bid ≥ €50, ends within 12 h | Same, SEK converted to EUR |
+| New listings | No minimum price; auction and buy-it-now | Same |
+| Region | EBAY_DE marketplace, EU item locations only (no UK) | Tradera |
+| Card filters | Shared rules, both channels | Shared rules, both channels |
+| Seller feedback | Display, do not exclude low/missing feedback | Display, do not exclude low/missing feedback |
 
-**Rotate the Discord webhook previously pasted into chat.** In Discord: Server Settings → Integrations → Webhooks → delete the old webhook and create a replacement. Never commit secrets to the repository. If an eBay Cert ID was exposed, regenerate it too.
+The 22 favorite Pokémon, approved 268 card IDs, vintage collections, original
+Gold Stars, CoroCoro Mew, Poncho Pikachu, Masaki and Munch remain active.
+The expanded [rare-promo watchlist](marketplace/RARE_PROMOS.md) adds further
+Japanese and English releases without requiring a favorite Pokémon or grading.
+The general product/accessory/reprint exclusions remain. Listing titles and API
+metadata are indicators, not authentication or market-value verification.
 
-## 2. Create GitHub repository
+## eBay setup
 
-Create a **private** GitHub repository (for example `ebay-pokemon-monitor`). Upload the **contents** of this project, including `.github/workflows/monitor.yml` and `data/seen.json`, to the repository's default branch. Alternatively use `git init`, `git add .`, `git commit`, and `git push`.
+Existing secrets remain unchanged:
+- `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET`
+- `DISCORD_WEBHOOK_URL` (auctions)
+- `DISCORD_WEBHOOK_VINTAGE` (new listings)
 
-GitHub repository → **Settings → Secrets and variables → Actions → New repository secret**. Add these secrets (exact names):
+In Actions → eBay Pokemon Auction Monitor, Run workflow supports `run`,
+`dry-run` and `test-ebay` (no notifications/history changes), and
+`test-discord` (test notifications only). The scheduled workflow runs `run`.
+The original notification histories in `data/seen.json` are retained. The
+new-listing cursor is floored at 2027-01-02 09:00 UTC to prevent replay of
+weeks-old stock; subsequent scans use the last successfully completed scan
+with a 10-minute overlap. Each successful Discord delivery is saved before
+continuing; duplicate IDs across queries are merged. The two channels have
+independent histories and failure handling.
 
-| Name | Value |
-|---|---|
-| `EBAY_CLIENT_ID` | eBay Production App ID |
-| `EBAY_CLIENT_SECRET` | eBay Production Cert ID (secret) |
-| `DISCORD_WEBHOOK_URL` | Newly rotated Discord webhook URL |
+[eBay configuration](config.json) retains EU-only location filtering.
+The Browse API uses batched OR searches and category 183454 (TCG singles) for
+targeted searches, while the broad Pokémon query also covers collections.
+Search results use dynamic pagination up to the API's 10,000-result ceiling;
+the new-listing cursor does not advance on incomplete scans. No notification
+count cap is imposed. API search indexing, quotas, item locations and title
+wording can limit coverage. Scheduled GitHub jobs may run late.
 
-Dev ID is not required. Never put secrets in `config.json`.
-
-In **Settings → Actions → General → Workflow permissions**, select **Read and write permissions** if available. Organization/repository policies may prevent this; the workflow requires `contents: write` to persist notification history. Ensure GitHub Actions is enabled. GitHub schedules use UTC and may be delayed; this is not a real-time alert service.
-
-## 3. Test before enabling alerts
-
-Go to **Actions → eBay Pokemon Auction Monitor → Run workflow** and choose:
-
-1. `test-ebay`: authenticates with eBay and searches real listings, **without sending Discord notifications or modifying history**.
-2. `test-discord`: sends one clearly labeled test message, **without querying eBay or modifying history**.
-3. `dry-run`: prints matching auctions but sends nothing.
-4. `run`: sends notifications for unseen matches and records their IDs.
-
-The schedule runs `run` automatically at UTC minutes 07 and 37 each hour. The first live run may send many matches already underway. Each later run alerts only on newly eligible items. If a message delivery fails, the failed item is not marked as delivered; successfully sent items are recorded before the failure. GitHub commits the saved state even on a partially failed run.
-
-## 4. Customize filters
-
-Edit `config.json`:
-
-- `searches`: list of search phrases, e.g. `["pokemon ex", "pokemon psa", "pokemon bgs"]`.
-- `min_bids`: minimum bid count, e.g. `1`, `3`, or `10`.
-- `ending_within_hours`: auction must end within this many hours, e.g. `2`.
-- `max_price`: `null` for no limit, or number in EUR, e.g. `300`.
-- `max_pages_per_search`: maximum 200-item pages per search. Increase for broad searches, mindful of eBay rate limits.
-
-For narrow search terms, not every listing will match; broad searches can exceed pagination limits. Search results depend on eBay API indexing, availability and developer permissions. The app only queries `EBAY_DE`; it is not a worldwide search.
-
-## 5. Local tests
+## Tests
 
 ```bash
+python3 -m unittest discover -s marketplace -p 'test_*.py' -v
 python3 -m unittest discover -s tests -v
 ```
 
-For local API testing, set environment variables through your shell or a private `.env` loader (not included), then run `python3 monitor.py --test-ebay`.
-
-## Limitations
-
-- **API access is not guaranteed by creating Production keys**. eBay may require additional Browse API eligibility/approval; an HTTP 403 response needs investigation in the eBay developer portal.
-- GitHub Actions cron can run late or be skipped under load. For time-critical bidding, use a continuously running host.
-- GitHub can disable scheduled workflows after prolonged inactivity in some repositories; check the Actions tab periodically.
-- GitHub's default branch must allow workflow commits. Branch protection/rulesets can prevent state persistence; adjust repository policy or use a dedicated state store.
-- If a run is interrupted after Discord accepts a message but before the state commit, a duplicate alert is possible. The state protects against ordinary repeated scans, not guaranteed exactly-once delivery.
-- A listing newly eligible between scans can end before the next scan and will not be seen.
-- eBay API `currentBidPrice` may not be present; the monitor falls back to `price` when available.
-
-## Documentation
-
-- [eBay Browse API](https://developer.ebay.com/api-docs/buy/browse/resources/item_summary/methods/search)
-- [eBay Browse field filters](https://developer.ebay.com/api-docs/buy/static/ref-buy-browse-filters.html)
-- [GitHub Actions schedule](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+Local tests do not require live credentials, bid or send Discord messages.
+Use Actions to verify live connectivity and check run logs for quota/cap warnings.
+See [Tradera setup](marketplace/TRADERA_README.md) and [Browse API](https://developer.ebay.com/api-docs/buy/browse/resources/item_summary/methods/search).

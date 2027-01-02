@@ -1,13 +1,14 @@
 {
   "marketplace": "EBAY_DE",
   "searches": [
-    "pokemon"
+    "pokemon",
+    "pokemonkarte",
+    "pokemonkort"
   ],
-  "min_bids": 3,
+  "min_bids": 1,
   "ending_within_hours": 12,
   "min_price": 50,
   "max_price": null,
-  "max_pages_per_search": 5,
   "allowed_countries": [
     "AT",
     "BE",
@@ -38,32 +39,7 @@
     "SE"
   ],
   "vintage": {
-    "searches": [
-      "pokemon 1998 PSA",
-      "pokemon 1999 PSA",
-      "pokemon 2000 PSA",
-      "pokemon 2001 PSA",
-      "pokemon 2002 PSA",
-      "pokemon 2003 PSA",
-      "pokemon 2004 PSA",
-      "pokemon 2005 PSA",
-      "pokemon 2006 PSA",
-      "pokemon 2007 PSA",
-      "pokemon 2008 PSA",
-      "pokemon 2009 PSA",
-      "pokemon 2010 PSA",
-      "pokemon goldstar",
-      "pokemon gold star",
-      "pokemon expedition holo",
-      "pokemon aquapolis holo",
-      "pokemon skyridge holo"
-    ],
-    "exclude_words": [
-      "german",
-      "deutsch",
-      "italian"
-    ],
-    "max_pages_per_search": 5,
     "initial_lookback_minutes": 30
-  }
+  },
+  "card_category_id": "183454"
 }
